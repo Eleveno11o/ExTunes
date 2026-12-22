@@ -230,7 +230,12 @@ class ModuleRepository @Inject constructor(@ApplicationContext private val conte
         val json = if (trimmed.startsWith("{")) try { JSONObject(trimmed) } catch (_: org.json.JSONException) { null } else null
         if (json != null && json.keys().asSequence().any { it.startsWith("category:") || it in listOf("modules", "external_sources", "extensions") }) {
             return@withContext catalog(origin, initialText = trimmed)
-        }
+        }         if (BitChordManifestReader.isManifest(json)) {
+             val base = origin.takeIf(String::isNotBlank) ?: throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
+             val source = BitChordManifestReader.read(json, base)
+             return@withContext ModuleImport.Provider(ModuleDocument(source, origin, runtime.inspect(source, origin)), replacementId)
+         }
+
                     if (BitChordManifestReader.isManifest(json)) {
                 val base = origin.takeIf(String::isNotBlank) ?: throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
                 val source = BitChordManifestReader.read(json, base)
