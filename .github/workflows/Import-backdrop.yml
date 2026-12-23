@@ -13,8 +13,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Clone BitChord and copy backdrop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git clone --depth 1 https://github.com /tmp/bitchord
+          gh repo clone kushagrasinghx/BitChord /tmp/bitchord -- --depth 1
           mkdir -p app/src/main/kotlin/com/kyant/backdrop
           cp -r /tmp/bitchord/app/src/main/java/com/music/bitchord/ui/components/backdrop/* app/src/main/kotlin/com/kyant/backdrop/
           find app/src/main/kotlin/com/kyant/backdrop -type f -name "*.kt" -exec sed -i 's/com\.music\.bitchord\.ui\.components\.backdrop/com.kyant.backdrop/g' {} +
