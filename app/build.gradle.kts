@@ -326,6 +326,7 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.blur)
     implementation(libs.haze.glass)
+    implementation("io.github.kyant0:backdrop:1.0.0-alpha03")
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.palette)
     implementation(libs.androidsvg)
