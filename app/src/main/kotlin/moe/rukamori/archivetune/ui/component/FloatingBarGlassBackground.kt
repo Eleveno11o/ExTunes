@@ -10,6 +10,7 @@ package moe.rukamori.archivetune.ui.component
 import android.os.Build
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -37,9 +38,6 @@ val isGlassBackgroundSupported: Boolean
 private val isShaderGlassSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-// Konstanta asli diadaptasi dari BitChord LiquidGlass.kt
-private const val BITCHORD_SURFACE_OPACITY = 0.40f
-private const val BITCHORD_CHROMA_MULTIPLIER = 1.50f
 private val BitChordDarkTint = Color(0xFF121212)
 private val BitChordLightTint = Color(0xFFFAFAFA)
 
@@ -51,7 +49,6 @@ fun FloatingBarGlassBackground(
     pureBlack: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Kapsul bulat penuh (pill shape) seperti floating bar & mini player BitChord
     val pillShape = remember { RoundedCornerShape(percent = 50) }
 
     if (!isGlassBackgroundSupported) {
@@ -68,69 +65,36 @@ fun FloatingBarGlassBackground(
     val isDarkSurface = pureBlack || colorScheme.surface.luminance() < colorScheme.onSurface.luminance()
     val themeTint = if (isDarkSurface) BitChordDarkTint else BitChordLightTint
 
-    // Highlight directional ala Highlight.Default di BitChord (pantulan cahaya atas-bawah)
     val directionalHighlight = remember(isDarkSurface) {
         Brush.verticalGradient(
             colors = if (isDarkSurface) {
                 listOf(
-                    Color.White.copy(alpha = 0.36f),
-                    Color.White.copy(alpha = 0.06f),
+                    Color.White.copy(alpha = 0.35f),
+                    Color.White.copy(alpha = 0.05f),
                     Color.White.copy(alpha = 0.20f),
                 )
             } else {
                 listOf(
                     Color.White.copy(alpha = 0.90f),
-                    Color.White.copy(alpha = 0.25f),
+                    Color.White.copy(alpha = 0.22f),
                     Color.Black.copy(alpha = 0.10f),
                 )
             },
         )
     }
 
-    if (!isShaderGlassSupported) {
-        // Fallback Android 12 (setara FROST_BLUR_RADIUS_DP = 16f di BitChord)
-        val hazeInput = remember(hazeState) { HazeInput.Sources(hazeState) }
-        val frostStyle = remember(themeTint) {
-            HazeBlurStyle {
-                backgroundColor(themeTint)
-                blurRadius(16.dp)
-                noiseFactor(0f)
-                colorEffects(
-                    listOf(
-                        HazeColorEffect.tint(themeTint.copy(alpha = BITCHORD_SURFACE_OPACITY)),
-                    ),
-                )
-                fallbackColorEffect(HazeColorEffect.tint(themeTint))
-            }
-        }
-        Box(
-            modifier = modifier
-                .clip(pillShape)
-                .hazeBlur(
-                    input = hazeInput,
-                    style = frostStyle,
-                    expandLayerBounds = true,
-                )
-                .border(width = 0.6.dp, brush = directionalHighlight, shape = pillShape),
-        )
-        return
-    }
-
     val hazeInput = remember(hazeState) { HazeInput.Sources(hazeState) }
-    val glassStyle = remember(pillShape, themeTint, isDarkSurface) {
-        GlassStyle.regular.then {
-            shape(pillShape)
+    val frostBlurStyle = remember(themeTint, isDarkSurface) {
+        HazeBlurStyle {
             backgroundColor(themeTint)
-            // Persis SURFACE_OPACITY = 0.4f dengan Color(0xFF121212) milik BitChord
-            tint(themeTint.copy(alpha = BITCHORD_SURFACE_OPACITY))
-            whitePoint(if (isDarkSurface) -0.06f else 0.08f)
-            contrast(0.05f)
-            // Persis saturation = 1.5f (1f + 0.5f * VIBRANCY) milik BitChord
-            chromaMultiplier(BITCHORD_CHROMA_MULTIPLIER)
-            // Efek lensa melengkung & kilau tepi (refraction + depthEffect)
-            specularIntensity(0.78f)
-            edgeShadow(Color.Black.copy(alpha = 0.22f))
-            ambientResponse(0.25f)
+            blurRadius(18.dp)
+            noiseFactor(0f)
+            colorEffects(
+                listOf(
+                    HazeColorEffect.tint(themeTint.copy(alpha = if (isDarkSurface) 0.44f else 0.36f)),
+                ),
+            )
+            fallbackColorEffect(HazeColorEffect.tint(themeTint))
         }
     }
 
@@ -142,13 +106,51 @@ fun FloatingBarGlassBackground(
                 ambientColor = Color.Black.copy(alpha = 0.40f),
                 spotColor = Color.Black.copy(alpha = 0.50f),
             )
-            .clip(pillShape)
-            .hazeGlass(
-                input = hazeInput,
-                style = glassStyle,
-                performanceMode = HazePerformanceMode.Default,
-                expandLayerBounds = true,
+            .clip(pillShape),
+    ) {
+        // Layer 1: Buramkan teks di belakang menjadi pendaran warna lembut
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeBlur(
+                    input = hazeInput,
+                    style = frostBlurStyle,
+                    expandLayerBounds = true,
+                ),
+        )
+
+        // Layer 2: Lensa pembiasan 3D + kilau tepi di atas layer blur
+        if (isShaderGlassSupported) {
+            val glassLensStyle = remember(pillShape, themeTint, isDarkSurface) {
+                GlassStyle.clear.then {
+                    shape(pillShape)
+                    backgroundColor(Color.Transparent)
+                    tint(themeTint.copy(alpha = if (isDarkSurface) 0.14f else 0.10f))
+                    whitePoint(if (isDarkSurface) -0.04f else 0.06f)
+                    contrast(0.04f)
+                    chromaMultiplier(1.50f)
+                    specularIntensity(0.80f)
+                    edgeShadow(Color.Black.copy(alpha = 0.20f))
+                    ambientResponse(0.24f)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeGlass(
+                        input = hazeInput,
+                        style = glassLensStyle,
+                        performanceMode = HazePerformanceMode.Default,
+                        expandLayerBounds = true,
+                    ),
             )
-            .border(width = 0.65.dp, brush = directionalHighlight, shape = pillShape),
-    )
+        }
+
+        // Layer 3: Garis pinggir kaca mengilap (specular rim)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(width = 0.7.dp, brush = directionalHighlight, shape = pillShape),
+        )
+    }
 }
