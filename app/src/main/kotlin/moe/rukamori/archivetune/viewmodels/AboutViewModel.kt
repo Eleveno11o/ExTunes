@@ -423,7 +423,7 @@ class AboutViewModel
                             id = "github",
                             iconResId = R.drawable.github,
                             labelResId = R.string.about_content_desc_github,
-                            url = "https://github.com/rukamori/ArchiveTune",
+                            url = "https://github.com/Eleveno11o/ExTunes",
                             emphasis = AboutLinkEmphasis.PRIMARY,
                         ),
                         AboutLinkUiModel(
@@ -489,6 +489,24 @@ class AboutViewModel
                 collaborators =
                     TeamMemberCollection.of(
                         TeamMember(
+                         avatarUrl = "https://github.com",
+                         name = "Eleveno11o",
+                         positionResId = R.string.about_position_developers,
+                         profileUrl = "https://github.com/Eleveno11o",
+                         links =
+                             AboutLinkCollection.of(
+                                 AboutLinkUiModel(
+                                     id = "github",
+                                     iconResId = R.drawable.github,
+                                     labelResId = R.string.about_content_desc_github,
+                                     url = "https://github.com/Eleveno11o",
+                                 ),
+                             ),
+                     ),
+                     TeamMember(
+                         avatarUrl = "https://avatars.githubusercontent.com/u/89002922?v=4",
+                         name = "Miko",
+
                             avatarUrl = "https://avatars.githubusercontent.com/u/89002922?v=4",
                             name = "Miko",
                             positionResId = R.string.about_position_developers,
