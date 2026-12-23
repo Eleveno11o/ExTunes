@@ -1,220 +1,104 @@
 /*
  * ArchiveTune (2026)
- * © Rukamori — github.com/rukamori
+ * © Rukamori — github.com
  * GPL-3.0 License | Contributors: see git history
  * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
  */
 
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package moe.rukamori.archivetune.ui.component
 
-import android.os.SystemClock
-import android.view.ViewConfiguration
-import androidx.compose.animation.Crossfade
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarArrangement
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import dev.chrisbanes.haze.HazeState
-import moe.rukamori.archivetune.constants.FloatingBarJunctionCornerRadius
-import moe.rukamori.archivetune.constants.FloatingBarOuterCornerRadius
-import moe.rukamori.archivetune.constants.FloatingBarStandaloneCornerRadius
-import moe.rukamori.archivetune.constants.NavigationBarBackgroundStyle
-import moe.rukamori.archivetune.constants.NavigationBarHeight
-import moe.rukamori.archivetune.constants.NavigationBarMaxWidth
-import moe.rukamori.archivetune.constants.NavigationBarMode
-import moe.rukamori.archivetune.ui.screens.Screens
 
-private val NavigationItemsMaxWidth = 360.dp
-private val NavigationItemVerticalPadding = 8.dp
+val LocalExTunesBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+val isGlassBackgroundSupported: Boolean
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+// Konstanta asli dari BitChord LiquidGlass.kt
+private const val BITCHORD_VIBRANCY = 1f
+private const val BITCHORD_BLUR_RADIUS_DP = 8f
+private const val BITCHORD_LENS_HEIGHT = 0.5f
+private const val BITCHORD_LENS_AMOUNT = 0.5f
+private const val BITCHORD_LENS_MAX_DP = 48f
+private const val BITCHORD_SURFACE_OPACITY = 0.40f
+private const val BITCHORD_RESOLUTION_SCALE = 0.33f
+private val GlassEdgeWidth = 0.5.dp
+private val GlassEdgeColor = Color.White.copy(alpha = 0.10f)
 
 @Composable
-fun FloatingNavigationToolbar(
-    items: List<Screens>,
-    pureBlack: Boolean,
-    backgroundStyle: NavigationBarBackgroundStyle,
+fun FloatingBarGlassBackground(
     hazeState: HazeState,
+    shape: RoundedCornerShape,
+    pureBlack: Boolean,
     modifier: Modifier = Modifier,
-    miniPlayerProximityProvider: () -> Float = { 0f },
-    navigationBarMode: NavigationBarMode = NavigationBarMode.CONNECTED,
-    isSelected: (Screens) -> Boolean,
-    onItemClick: (Screens, Boolean) -> Unit,
-    onSearchItemDoubleClick: (() -> Unit)? = null,
 ) {
-    if (navigationBarMode == NavigationBarMode.APPLE_MUSIC) {
-        AppleMusicNavigationToolbar(
-            items = items,
-            pureBlack = pureBlack,
+    val backdrop = LocalExTunesBackdrop.current
+    if (!isGlassBackgroundSupported || backdrop == null) {
+        FloatingBarBlurBackground(
             hazeState = hazeState,
+            isAcrylic = false,
+            pureBlack = pureBlack,
             modifier = modifier,
-            isSelected = isSelected,
-            onItemClick = onItemClick,
-            onSearchItemDoubleClick = onSearchItemDoubleClick,
         )
         return
     }
-    val miniPlayerProximity =
-        if (navigationBarMode == NavigationBarMode.CONNECTED) miniPlayerProximityProvider() else 0f
-    val navigationShape =
-        remember(miniPlayerProximity) {
-            RoundedCornerShape(
-                topStart = lerp(FloatingBarStandaloneCornerRadius.value, FloatingBarJunctionCornerRadius.value, miniPlayerProximity).dp,
-                topEnd = lerp(FloatingBarStandaloneCornerRadius.value, FloatingBarJunctionCornerRadius.value, miniPlayerProximity).dp,
-                bottomStart = lerp(FloatingBarStandaloneCornerRadius.value, FloatingBarOuterCornerRadius.value, miniPlayerProximity).dp,
-                bottomEnd = lerp(FloatingBarStandaloneCornerRadius.value, FloatingBarOuterCornerRadius.value, miniPlayerProximity).dp,
-            )
-        }
-    val navigationContainerColor =
-        if (backgroundStyle == NavigationBarBackgroundStyle.THEME) {
-            if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            Color.Transparent
-        }
-    val motionScheme = MaterialTheme.motionScheme
+
+    val colorScheme = MaterialTheme.colorScheme
+    val isDarkSurface = pureBlack || colorScheme.surface.luminance() < colorScheme.onSurface.luminance()
+    val themeTint = if (isDarkSurface) Color(0xFF121212) else Color(0xFFFAFAFA)
+    val surfaceTintColor = themeTint.copy(alpha = BITCHORD_SURFACE_OPACITY)
+
+    val density = LocalDensity.current
+    val blurPx = with(density) { BITCHORD_BLUR_RADIUS_DP.dp.toPx() } * BITCHORD_RESOLUTION_SCALE
+    val lensHeightPx = with(density) { (BITCHORD_LENS_HEIGHT * BITCHORD_LENS_MAX_DP).dp.toPx() } * BITCHORD_RESOLUTION_SCALE
+    val lensAmountPx = with(density) { (BITCHORD_LENS_AMOUNT * BITCHORD_LENS_MAX_DP).dp.toPx() } * BITCHORD_RESOLUTION_SCALE
+
     Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier =
-                Modifier
-                    .widthIn(max = NavigationBarMaxWidth)
-                    .fillMaxWidth()
-                    .height(NavigationBarHeight),
-            shape = navigationShape,
-            color = navigationContainerColor,
-            tonalElevation = NavigationBarDefaults.Elevation,
-            shadowElevation = NavigationBarDefaults.Elevation,
-        ) {
-            ShortNavigationBar(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.Transparent,
-                contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurface,
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                arrangement = ShortNavigationBarArrangement.EqualWeight,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (backgroundStyle == NavigationBarBackgroundStyle.GLASS) {
-                        FloatingBarGlassBackground(
-                            hazeState = hazeState,
-                            shape = navigationShape,
-                            pureBlack = pureBlack,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else if (backgroundStyle != NavigationBarBackgroundStyle.THEME) {
-                        FloatingBarBlurBackground(
-                            hazeState = hazeState,
-                            isAcrylic = backgroundStyle == NavigationBarBackgroundStyle.ACRYLIC,
-                            pureBlack = pureBlack,
-                            modifier = Modifier.fillMaxSize(),
+        modifier = modifier
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { shape },
+                effects = {
+                    colorControls(saturation = 1f + 0.5f * BITCHORD_VIBRANCY)
+                    blur(blurPx)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        lens(
+                            refractionHeight = lensHeightPx,
+                            refractionAmount = lensAmountPx,
+                            depthEffect = true,
+                            chromaticAberration = true,
                         )
                     }
-                    Row(
-                        modifier =
-                            Modifier
-                                .widthIn(max = NavigationItemsMaxWidth)
-                                .fillMaxWidth()
-                                .fillMaxHeight()
-                                .padding(vertical = NavigationItemVerticalPadding),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        items.forEach { screen ->
-                            val selected = isSelected(screen)
-                            val onClick = rememberNavigationItemClick(
-                                screen, selected, onItemClick, onSearchItemDoubleClick,
-                            )
-
-                            ShortNavigationBarItem(
-                                selected = selected,
-                                onClick = onClick,
-                                modifier = Modifier.weight(1f),
-                                icon = {
-                                    Crossfade(
-                                        targetState = selected,
-                                        animationSpec = motionScheme.fastEffectsSpec(),
-                                        label = "navigationItemIcon",
-                                    ) { isSelected ->
-                                        Icon(
-                                            painter =
-                                                painterResource(
-                                                    if (isSelected) screen.iconIdActive else screen.iconIdInactive,
-                                                ),
-                                            contentDescription = null,
-                                        )
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(screen.titleId),
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun rememberNavigationItemClick(
-    screen: Screens,
-    selected: Boolean,
-    onItemClick: (Screens, Boolean) -> Unit,
-    onSearchItemDoubleClick: (() -> Unit)?,
-): () -> Unit {
-    val lastClickTime = remember(screen) { mutableLongStateOf(0L) }
-    val onDoubleClick = if (screen == Screens.Search) onSearchItemDoubleClick else null
-    return remember(screen, selected, onItemClick, onDoubleClick) {
-        {
-            val currentTime = SystemClock.uptimeMillis()
-            val isDoubleClick = onDoubleClick != null && lastClickTime.longValue != 0L &&
-                currentTime - lastClickTime.longValue <= ViewConfiguration.getDoubleTapTimeout()
-            lastClickTime.longValue = if (isDoubleClick) 0L else currentTime
-            if (isDoubleClick) {
-                onDoubleClick?.invoke()
-                Unit
-            } else {
-                onItemClick(screen, selected)
-            }
-        }
-    }
+                },
+                highlight = { Highlight.Default },
+                shadow = { Shadow.Default },
+                onDrawSurface = {
+                    drawRect(color = surfaceTintColor, size = size)
+                },
+                backdropScale = BITCHORD_RESOLUTION_SCALE,
+            )
+            .clip(shape)
+            .border(GlassEdgeWidth, GlassEdgeColor, shape),
+    )
 }
