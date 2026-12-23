@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026)
- * © Rukamori — github.com/rukamori
+ * © Rukamori — github.com
  * GPL-3.0 License | Contributors: see git history
  * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
  */
@@ -230,26 +230,13 @@ class ModuleRepository @Inject constructor(@ApplicationContext private val conte
         val json = if (trimmed.startsWith("{")) try { JSONObject(trimmed) } catch (_: org.json.JSONException) { null } else null
         if (json != null && json.keys().asSequence().any { it.startsWith("category:") || it in listOf("modules", "external_sources", "extensions") }) {
             return@withContext catalog(origin, initialText = trimmed)
-        }         if (BitChordManifestReader.isManifest(json)) {
-             val base = origin.takeIf(String::isNotBlank) ?: throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
-             val source = BitChordManifestReader.read(json, base)
-             return@withContext ModuleImport.Provider(ModuleDocument(source, origin, runtime.inspect(source, origin)), replacementId)
-         }
-
-                    if (BitChordManifestReader.isManifest(json)) {
-                val base = origin.takeIf(String::isNotBlank) ?: throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
-                val source = BitChordManifestReader.read(json, base)
-                return@withContext ModuleImport.Provider(ModuleDocument(source, origin, runtime.inspect(source, origin)), replacementId)
-            }
-                if (json != null) {
-            if (BitChordManifestReader.isManifest(json)) {
-                val base = origin.takeIf(String::isNotBlank) ?: throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
-                val source = BitChordManifestReader.read(json, base)
-                return@withContext ModuleImport.Provider(ModuleDocument(source, origin, runtime.inspect(source, origin)), replacementId)
-            }
-            if (ModuleExtensionReader.isManifest(json)) {
-            }
+        }
         if (json != null) {
+            if (BitchordManifestReader.isManifest(json)) {
+                val base = origin.takeIf(String::isNotBlank) ?: throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
+                val source = BitchordManifestReader.read(json, base)
+                return@withContext ModuleImport.Provider(ModuleDocument(source, origin, runtime.inspect(source, origin)), replacementId)
+            }
             if (ModuleExtensionReader.isManifest(json)) {
                 val base = origin.takeIf(String::isNotBlank) ?: throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
                 val files = mutableMapOf("index.js" to http.source(ModuleHttpClient.resolveUrl("index.js", base)).first)
