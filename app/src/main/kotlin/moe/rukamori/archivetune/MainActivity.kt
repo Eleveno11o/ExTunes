@@ -1033,9 +1033,15 @@ class MainActivity : ComponentActivity() {
                             if (hasVisibleLoginWebView) Modifier else Modifier.hazeSource(menuHazeState)
                         }
                     val floatingBarsHazeSourceModifier =
-                        remember(floatingBarsHazeState, hasVisibleLoginWebView) {
-                            if (hasVisibleLoginWebView) Modifier else Modifier.hazeSource(floatingBarsHazeState)
-                        }
+    remember(floatingBarsHazeState, appBackdrop, hasVisibleLoginWebView) {
+        if (hasVisibleLoginWebView) {
+            Modifier
+        } else {
+            Modifier
+                .hazeSource(floatingBarsHazeState)
+                .layerBackdrop(appBackdrop)
+        }
+    }
                     val isAppUpdateScreen = currentRoute?.substringBefore('?') == AppUpdateRoute
                     val currentNavigationLifecycle = navBackStackEntry?.lifecycle?.currentStateFlow
                         ?.collectAsStateWithLifecycle()?.value
