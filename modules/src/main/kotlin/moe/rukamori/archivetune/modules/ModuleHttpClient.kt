@@ -129,8 +129,9 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
         val url = webUrl(resolveUrl(input.getString("url"), baseUrl))
         val method = input.optString("method", "GET").uppercase(java.util.Locale.ROOT)
         val headers = input.optJSONObject("headers") ?: JSONObject()
-        val builder = Request.Builder().url(url)
-        headers.keys().forEach { key -> builder.header(key, headers.getString(key)) }
+             val builder = Request.Builder().url(url)
+         .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+     headers.keys().forEach { key -> builder.header(key, headers.getString(key)) }
         val body = when {
             input.has("bodyBase64") -> Base64.decode(input.getString("bodyBase64"), Base64.DEFAULT)
             input.has("body") && !input.isNull("body") -> input.getString("body").toByteArray()
