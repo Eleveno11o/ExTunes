@@ -76,7 +76,7 @@ object BitchordManifestReader {
             }
 
             function scoreStream(s) {
-                const label = ((s.name || '') + ' ' + (s.title || '') + ' ' + (s.description || '') + ' ' + (s.quality || '') + ' ' + (s.codec || '') + ' ' + (s.url || '')).toLowerCase();
+                const label = ((s.name || '') + ' ' + (s.title || '') + ' ' + (s.description || '') + ' ' + (s.quality || '') + ' ' + (s.audioQuality || '') + ' ' + (s.codec || '') + ' ' + (s.url || '')).toLowerCase();
                 let score = 0;
                 if (label.includes('24-bit') || label.includes('24bit') || label.includes('hi-res') || label.includes('hires') || label.includes('max')) score += 1000;
                 if (label.includes('flac') || label.includes('lossless') || label.includes('alac') || label.includes('wav')) score += 500;
@@ -89,32 +89,17 @@ object BitchordManifestReader {
                 const q = encodeURIComponent(String(query || '').trim());
                 if (!q) return [];
                 const maxItems = (typeof limit === 'number' && limit > 0) ? limit : 10;
-                const endpoints = [
-                    BASE_URL + '/catalog/music/top/search=' + q + '.json',
-                    BASE_URL + '/catalog/track/top/search=' + q + '.json',
-                    BASE_URL + '/search/' + q + '.json',
-                    BASE_URL + '/search?q=' + q
-                ];
-                let data = null;
-                for (const url of endpoints) {
-                    try {
-                        data = await requestJson(url);
-                        if (data && (Array.isArray(data.metas) || Array.isArray(data.tracks) || Array.isArray(data.results) || Array.isArray(data))) break;
-                    } catch (_) {}
-                }
-                if (!data) throw new Error('BitChord search endpoint returned no data');
-                const items = data.metas || data.tracks || data.results || (Array.isArray(data) ? data : []);
+                const data = await requestJson(BASE_URL + '/search?q=' + q);
+                const items = data.tracks || data.metas || data.results || (Array.isArray(data) ? data : []);
                 return items.slice(0, maxItems).map(item => {
                     const artistsList = Array.isArray(item.artists)
                         ? item.artists.map(a => String(typeof a === 'string' ? a : (a && a.name ? a.name : ''))).filter(Boolean)
                         : [String(item.artist || item.subtitle || (context && context.song && context.song.artist) || 'Unknown Artist')];
-                    const rawTrackId = String(item.id || item.trackId || item.url || '');
-                    const itemType = String(item.type || 'track');
-                    const packedId = rawTrackId ? (itemType + '::' + rawTrackId) : '';
+                    const trackId = String(item.id || item.trackId || '');
                     const durationSec = parseDuration(item.duration || item.length);
                     const result = {
-                        id: packedId,
-                        title: String(item.name || item.title || 'Unknown Title'),
+                        id: trackId,
+                        title: String(item.title || item.name || 'Unknown Title'),
                         artists: artistsList
                     };
                     if (item.album) {
@@ -127,36 +112,29 @@ object BitchordManifestReader {
             }
 
             async function getTrackStreamUrl(trackId, quality, context) {
-                const fullId = String(typeof trackId === 'string' ? trackId : (trackId && trackId.id ? trackId.id : ''));
-                const sepIdx = fullId.indexOf('::');
-                const itemType = sepIdx > 0 ? fullId.slice(0, sepIdx) : 'track';
-                const cleanId = sepIdx > 0 ? fullId.slice(sepIdx + 2) : fullId;
+                const cleanId = String(typeof trackId === 'string' ? trackId : (trackId && trackId.id ? trackId.id : ''));
                 const encodedId = encodeURIComponent(cleanId);
-                const selectedQuality = quality || readSetting(context, 'quality') || readSetting(context, 'audioQuality') || readSetting(context, 'format') || 'HI_RES';
+                const selectedQuality = quality || readSetting(context, 'quality') || readSetting(context, 'audioQuality') || readSetting(context, 'format') || 'HI_RES_LOSSLESS';
                 const qParam = encodeURIComponent(String(selectedQuality));
 
-                const types = Array.from(new Set([itemType, 'track', 'music', 'song', 'audio']));
-                const endpoints = [];
-                for (const t of types) {
-                    endpoints.push(BASE_URL + '/stream/' + t + '/' + encodedId + '.json?quality=' + qParam);
-                    endpoints.push(BASE_URL + '/stream/' + t + '/' + encodedId + '.json');
-                    endpoints.push(BASE_URL + '/stream/' + t + '/' + cleanId + '.json');
-                }
-                endpoints.push(BASE_URL + '/stream/' + encodedId + '.json?quality=' + qParam);
-                endpoints.push(BASE_URL + '/stream/' + encodedId + '.json');
-                endpoints.push(BASE_URL + '/stream/' + encodedId);
-                endpoints.push(BASE_URL + '/stream?id=' + encodedId + '&quality=' + qParam);
+                const endpoints = [
+                    BASE_URL + '/stream?id=' + encodedId + '&quality=' + qParam,
+                    BASE_URL + '/stream/' + encodedId + '?quality=' + qParam,
+                    BASE_URL + '/stream?id=' + encodedId,
+                    BASE_URL + '/stream/' + encodedId
+                ];
 
                 let lastError = 'HTTP_404';
                 for (const url of endpoints) {
                     try {
                         const data = await requestJson(url);
-                        const streams = (data.streams || (data.url ? [data] : (Array.isArray(data) ? data : [])))
-                            .filter(s => s && s.url)
+                        const streams = (data.streams || (data.url ? [data] : (data.streamUrl ? [{ url: data.streamUrl }] : (Array.isArray(data) ? data : []))))
+                            .filter(s => s && (s.url || s.streamUrl))
+                            .map(s => Object.assign({}, s, { url: s.url || s.streamUrl }))
                             .sort((a, b) => scoreStream(b) - scoreStream(a));
                         const best = streams[0];
                         if (best) {
-                            const label = ((best.name || '') + ' ' + (best.title || '') + ' ' + (best.codec || '') + ' ' + (best.url || '')).toLowerCase();
+                            const label = ((best.name || '') + ' ' + (best.title || '') + ' ' + (best.quality || '') + ' ' + (best.audioQuality || '') + ' ' + (best.codec || '') + ' ' + (best.url || '')).toLowerCase();
                             const isHiRes = label.includes('24-bit') || label.includes('24bit') || label.includes('hi-res') || label.includes('hires');
                             const isFlac = isHiRes || label.includes('flac') || label.includes('lossless');
                             const headers = best.behaviorHints && best.behaviorHints.proxyHeaders && best.behaviorHints.proxyHeaders.request
@@ -176,7 +154,7 @@ object BitchordManifestReader {
                         lastError = String(err && err.message ? err.message : err);
                     }
                 }
-                throw new Error(lastError + ' (' + fullId + ')');
+                throw new Error(lastError + ' (' + cleanId + ')');
             }
 
             module.exports = { searchTracks, getTrackStreamUrl };
