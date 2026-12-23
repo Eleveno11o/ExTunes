@@ -85,6 +85,29 @@ object BitchordManifestReader {
                 return score;
             }
 
+            function detectContainer(best, isFlac) {
+                const streamUrl = String(best.url || '');
+                const lowerUrl = streamUrl.toLowerCase();
+                const rawMime = String(best.mimeType || best.mime || '').toLowerCase();
+
+                if (rawMime.includes('dash') || lowerUrl.startsWith('data:application/dash+xml') || lowerUrl.includes('.mpd')) {
+                    return { mimeType: 'application/dash+xml', streamType: 'dash' };
+                }
+                if (rawMime.includes('mpegurl') || lowerUrl.includes('.m3u8')) {
+                    return { mimeType: 'application/x-mpegURL', streamType: 'hls' };
+                }
+                if (rawMime) {
+                    return { mimeType: best.mimeType || best.mime, streamType: undefined };
+                }
+                if (lowerUrl.includes('.flac')) {
+                    return { mimeType: 'audio/flac', streamType: undefined };
+                }
+                if (lowerUrl.includes('.mp4') || lowerUrl.includes('.m4a') || lowerUrl.includes('tidal.com') || isFlac) {
+                    return { mimeType: 'audio/mp4', streamType: undefined };
+                }
+                return { mimeType: undefined, streamType: undefined };
+            }
+
             async function searchTracks(query, limit, context) {
                 const q = encodeURIComponent(String(query || '').trim());
                 if (!q) return [];
@@ -137,18 +160,21 @@ object BitchordManifestReader {
                             const label = ((best.name || '') + ' ' + (best.title || '') + ' ' + (best.quality || '') + ' ' + (best.audioQuality || '') + ' ' + (best.codec || '') + ' ' + (best.url || '')).toLowerCase();
                             const isHiRes = label.includes('24-bit') || label.includes('24bit') || label.includes('hi-res') || label.includes('hires');
                             const isFlac = isHiRes || label.includes('flac') || label.includes('lossless');
+                            const container = detectContainer(best, isFlac);
                             const headers = best.behaviorHints && best.behaviorHints.proxyHeaders && best.behaviorHints.proxyHeaders.request
                                 ? best.behaviorHints.proxyHeaders.request
                                 : (best.headers || {});
-                            return {
+                            const out = {
                                 url: String(best.url),
                                 headers: headers,
-                                mimeType: best.mimeType || (isFlac ? 'audio/flac' : 'audio/mp4'),
                                 codecs: best.codecs || best.codec || (isFlac ? 'flac' : 'mp4a.40.2'),
                                 bitrate: typeof best.bitrate === 'number' ? best.bitrate : (isHiRes ? 2304000 : (isFlac ? 1411000 : 320000)),
                                 sampleRate: typeof best.sampleRate === 'number' ? best.sampleRate : (isHiRes ? 96000 : 44100),
                                 variant: isHiRes ? 'hires' : (isFlac ? 'lossless' : 'standard')
                             };
+                            if (container.mimeType) out.mimeType = container.mimeType;
+                            if (container.streamType) out.streamType = container.streamType;
+                            return out;
                         }
                     } catch (err) {
                         lastError = String(err && err.message ? err.message : err);
