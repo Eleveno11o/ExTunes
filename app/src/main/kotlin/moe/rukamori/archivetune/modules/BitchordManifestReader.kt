@@ -71,7 +71,7 @@ object BitchordManifestReader {
 
             async function requestJson(url) {
                 const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'ERROR'));
+                if (!res || !res.ok) throw new Error('HTTP_' + (res ? res.status : 'ERROR'));
                 return await res.json();
             }
 
@@ -108,10 +108,12 @@ object BitchordManifestReader {
                     const artistsList = Array.isArray(item.artists)
                         ? item.artists.map(a => String(typeof a === 'string' ? a : (a && a.name ? a.name : ''))).filter(Boolean)
                         : [String(item.artist || item.subtitle || (context && context.song && context.song.artist) || 'Unknown Artist')];
-                    const trackId = String(item.id || item.trackId || item.url || '');
+                    const rawTrackId = String(item.id || item.trackId || item.url || '');
+                    const itemType = String(item.type || 'track');
+                    const packedId = rawTrackId ? (itemType + '::' + rawTrackId) : '';
                     const durationSec = parseDuration(item.duration || item.length);
                     const result = {
-                        id: trackId,
+                        id: packedId,
                         title: String(item.name || item.title || 'Unknown Title'),
                         artists: artistsList
                     };
@@ -125,17 +127,27 @@ object BitchordManifestReader {
             }
 
             async function getTrackStreamUrl(trackId, quality, context) {
-                const cleanId = String(typeof trackId === 'string' ? trackId : (trackId && trackId.id ? trackId.id : ''));
+                const fullId = String(typeof trackId === 'string' ? trackId : (trackId && trackId.id ? trackId.id : ''));
+                const sepIdx = fullId.indexOf('::');
+                const itemType = sepIdx > 0 ? fullId.slice(0, sepIdx) : 'track';
+                const cleanId = sepIdx > 0 ? fullId.slice(sepIdx + 2) : fullId;
                 const encodedId = encodeURIComponent(cleanId);
                 const selectedQuality = quality || readSetting(context, 'quality') || readSetting(context, 'audioQuality') || readSetting(context, 'format') || 'HI_RES';
                 const qParam = encodeURIComponent(String(selectedQuality));
-                const endpoints = [
-                    BASE_URL + '/stream/music/' + encodedId + '.json?quality=' + qParam,
-                    BASE_URL + '/stream/track/' + encodedId + '.json?quality=' + qParam,
-                    BASE_URL + '/stream/music/' + encodedId + '.json',
-                    BASE_URL + '/stream/track/' + encodedId + '.json',
-                    BASE_URL + '/stream/' + encodedId + '.json'
-                ];
+
+                const types = Array.from(new Set([itemType, 'track', 'music', 'song', 'audio']));
+                const endpoints = [];
+                for (const t of types) {
+                    endpoints.push(BASE_URL + '/stream/' + t + '/' + encodedId + '.json?quality=' + qParam);
+                    endpoints.push(BASE_URL + '/stream/' + t + '/' + encodedId + '.json');
+                    endpoints.push(BASE_URL + '/stream/' + t + '/' + cleanId + '.json');
+                }
+                endpoints.push(BASE_URL + '/stream/' + encodedId + '.json?quality=' + qParam);
+                endpoints.push(BASE_URL + '/stream/' + encodedId + '.json');
+                endpoints.push(BASE_URL + '/stream/' + encodedId);
+                endpoints.push(BASE_URL + '/stream?id=' + encodedId + '&quality=' + qParam);
+
+                let lastError = 'HTTP_404';
                 for (const url of endpoints) {
                     try {
                         const data = await requestJson(url);
@@ -160,9 +172,11 @@ object BitchordManifestReader {
                                 variant: isHiRes ? 'hires' : (isFlac ? 'lossless' : 'standard')
                             };
                         }
-                    } catch (_) {}
+                    } catch (err) {
+                        lastError = String(err && err.message ? err.message : err);
+                    }
                 }
-                throw new Error('No playable stream found for ' + cleanId);
+                throw new Error(lastError + ' (' + fullId + ')');
             }
 
             module.exports = { searchTracks, getTrackStreamUrl };
