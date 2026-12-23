@@ -1,0 +1,28 @@
+name: Import BitChord Backdrop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone BitChord and copy backdrop
+        run: |
+          git clone --depth 1 https://github.com /tmp/bitchord
+          mkdir -p app/src/main/kotlin/com/kyant/backdrop
+          cp -r /tmp/bitchord/app/src/main/java/com/music/bitchord/ui/components/backdrop/* app/src/main/kotlin/com/kyant/backdrop/
+          find app/src/main/kotlin/com/kyant/backdrop -type f -name "*.kt" -exec sed -i 's/com\.music\.bitchord\.ui\.components\.backdrop/com.kyant.backdrop/g' {} +
+
+      - name: Commit imported backdrop files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@github.com"
+          git add app/src/main/kotlin/com/kyant/backdrop
+          git commit -m "Vendor backdrop engine from BitChord" || echo "No changes"
+          git push
