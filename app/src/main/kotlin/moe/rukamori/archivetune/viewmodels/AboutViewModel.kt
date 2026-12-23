@@ -504,9 +504,6 @@ class AboutViewModel
                              ),
                      ),
                      TeamMember(
-                         avatarUrl = "https://avatars.githubusercontent.com/u/89002922?v=4",
-                         name = "Miko",
-
                             avatarUrl = "https://avatars.githubusercontent.com/u/89002922?v=4",
                             name = "Miko",
                             positionResId = R.string.about_position_developers,
