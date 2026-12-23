@@ -3,7 +3,7 @@ package moe.rukamori.archivetune.modules
 import org.json.JSONArray
 import org.json.JSONObject
 
-object BitChordManifestReader {
+object BitchordManifestReader {
 
     fun isManifest(json: JSONObject): Boolean {
         val resources = json.optJSONArray("resources") ?: return false
@@ -25,6 +25,22 @@ object BitChordManifestReader {
         val version = json.optString("version", "1.0.0").ifBlank { "1.0.0" }
         val baseUrl = manifestUrl.substringBeforeLast("/manifest.json").trimEnd('/')
 
+        val settingsObj = JSONObject()
+        when (val rawSettings = json.opt("settings")) {
+            is JSONObject -> rawSettings.keys().forEach { settingsObj.put(it, rawSettings.get(it)) }
+            is JSONArray -> {
+                for (i in 0 until rawSettings.length()) {
+                    val item = rawSettings.optJSONObject(i) ?: continue
+                    val key = item.optString("key").ifBlank { continue }
+                    val copy = JSONObject(item.toString())
+                    if (!copy.has("defaultValue") && copy.has("default")) {
+                        copy.put("defaultValue", copy.get("default"))
+                    }
+                    settingsObj.put(key, copy)
+                }
+            }
+        }
+
         val metadata = JSONObject()
             .put("id", id)
             .put("name", name)
@@ -32,11 +48,7 @@ object BitChordManifestReader {
             .put("author", "BitChord Addon")
             .put("description", json.optString("description", "BitChord / Stremio audio addon"))
             .put("capabilities", JSONArray(listOf("searchTracks", "getTrackStreamUrl")))
-
-        if (json.has("settings")) {
-            metadata.put("settings", json.get("settings"))
-        }
-        ModulePackageReader.normalizeSettings(metadata)
+            .put("settings", settingsObj)
 
         val script = """
             const BASE_URL = ${JSONObject.quote(baseUrl)};
