@@ -489,7 +489,7 @@ class AboutViewModel
                 collaborators =
                     TeamMemberCollection.of(
                         TeamMember(
-                         avatarUrl = "https://github.com",
+                         avatarUrl = "https://github.com/Eleveno11o",
                          name = "Eleveno11o",
                          positionResId = R.string.about_position_developers,
                          profileUrl = "https://github.com/Eleveno11o",
