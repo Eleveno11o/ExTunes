@@ -70,8 +70,17 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
         return Base64.decode(response.getString("base64"), Base64.DEFAULT) to response.getString("url")
     }
 
-    private suspend fun sourceResponse(url: String): JSONObject =
-        execute(Request.Builder().url(webUrl(url)).build(), "document:${java.util.UUID.randomUUID()}", ModuleSourceDecoder.MAX_SOURCE_BYTES)
+  private suspend fun sourceResponse(url: String): JSONObject =
+    execute(
+        Request.Builder()
+            .url(webUrl(url))
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+            .header("Accept", "application/json, text/plain, */*")
+            .build(),
+        "document:${java.util.UUID.randomUUID()}",
+        ModuleSourceDecoder.MAX_SOURCE_BYTES
+    )
+
 
     suspend fun fetch(json: String, baseUrl: String, namespace: String, permissions: ModuleNetworkPermissions? = null,
         signer: ModuleRequestSigner? = null, onStatus: (Int) -> Unit = {}): String {
