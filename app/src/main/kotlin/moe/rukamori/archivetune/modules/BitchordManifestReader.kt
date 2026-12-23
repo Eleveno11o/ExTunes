@@ -63,17 +63,35 @@ object BitchordManifestReader {
                 return 0;
             }
 
+            function readSetting(context, key) {
+                if (!context || !context.settings || !context.settings[key]) return undefined;
+                const entry = context.settings[key];
+                return (entry && typeof entry === 'object' && 'value' in entry) ? entry.value : entry;
+            }
+
             async function requestJson(url) {
                 const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
                 if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'ERROR'));
-                return typeof res.json === 'function' ? await res.json() : JSON.parse(res.body || res.text || '{}');
+                return await res.json();
             }
 
-            exports.searchTracks = async function(query, context) {
+            function scoreStream(s) {
+                const label = ((s.name || '') + ' ' + (s.title || '') + ' ' + (s.description || '') + ' ' + (s.quality || '') + ' ' + (s.codec || '') + ' ' + (s.url || '')).toLowerCase();
+                let score = 0;
+                if (label.includes('24-bit') || label.includes('24bit') || label.includes('hi-res') || label.includes('hires') || label.includes('max')) score += 1000;
+                if (label.includes('flac') || label.includes('lossless') || label.includes('alac') || label.includes('wav')) score += 500;
+                if (label.includes('320')) score += 200;
+                if (typeof s.bitrate === 'number') score += Math.floor(s.bitrate / 1000);
+                return score;
+            }
+
+            async function searchTracks(query, limit, context) {
                 const q = encodeURIComponent(String(query || '').trim());
                 if (!q) return [];
+                const maxItems = (typeof limit === 'number' && limit > 0) ? limit : 10;
                 const endpoints = [
                     BASE_URL + '/catalog/music/top/search=' + q + '.json',
+                    BASE_URL + '/catalog/track/top/search=' + q + '.json',
                     BASE_URL + '/search/' + q + '.json',
                     BASE_URL + '/search?q=' + q
                 ];
@@ -84,48 +102,70 @@ object BitchordManifestReader {
                         if (data && (Array.isArray(data.metas) || Array.isArray(data.tracks) || Array.isArray(data.results) || Array.isArray(data))) break;
                     } catch (_) {}
                 }
-                if (!data) return [];
+                if (!data) throw new Error('BitChord search endpoint returned no data');
                 const items = data.metas || data.tracks || data.results || (Array.isArray(data) ? data : []);
-                return items.map(item => {
-                    const artistName = Array.isArray(item.artists)
-                        ? item.artists.map(a => a.name || a).join(', ')
-                        : (item.artist || item.subtitle || item.description || 'Unknown Artist');
+                return items.slice(0, maxItems).map(item => {
+                    const artistsList = Array.isArray(item.artists)
+                        ? item.artists.map(a => String(typeof a === 'string' ? a : (a && a.name ? a.name : ''))).filter(Boolean)
+                        : [String(item.artist || item.subtitle || (context && context.song && context.song.artist) || 'Unknown Artist')];
                     const trackId = String(item.id || item.trackId || item.url || '');
-                    return {
+                    const durationSec = parseDuration(item.duration || item.length);
+                    const result = {
                         id: trackId,
                         title: String(item.name || item.title || 'Unknown Title'),
-                        artists: [{ id: '', name: String(artistName) }],
-                        album: item.album ? { id: String(item.album.id || ''), name: String(item.album.name || item.album) } : undefined,
-                        duration: parseDuration(item.duration || item.length),
-                        thumbnail: item.poster || item.thumbnail || item.cover || item.artwork || ''
+                        artists: artistsList
                     };
+                    if (item.album) {
+                        result.album = String(typeof item.album === 'string' ? item.album : (item.album.title || item.album.name || ''));
+                    }
+                    if (durationSec > 0) result.duration = durationSec;
+                    if (item.isrc) result.isrc = String(item.isrc);
+                    return result;
                 }).filter(t => t.id);
-            };
+            }
 
-            exports.getTrackStreamUrl = async function(track, context) {
-                const trackId = encodeURIComponent(String(typeof track === 'string' ? track : (track && track.id ? track.id : '')));
-                const quality = (context && context.settings && context.settings.quality) ? encodeURIComponent(context.settings.quality) : '';
+            async function getTrackStreamUrl(trackId, quality, context) {
+                const cleanId = String(typeof trackId === 'string' ? trackId : (trackId && trackId.id ? trackId.id : ''));
+                const encodedId = encodeURIComponent(cleanId);
+                const selectedQuality = quality || readSetting(context, 'quality') || readSetting(context, 'audioQuality') || readSetting(context, 'format') || 'HI_RES';
+                const qParam = encodeURIComponent(String(selectedQuality));
                 const endpoints = [
-                    BASE_URL + '/stream/music/' + trackId + '.json' + (quality ? '?quality=' + quality : ''),
-                    BASE_URL + '/stream/' + trackId + '.json'
+                    BASE_URL + '/stream/music/' + encodedId + '.json?quality=' + qParam,
+                    BASE_URL + '/stream/track/' + encodedId + '.json?quality=' + qParam,
+                    BASE_URL + '/stream/music/' + encodedId + '.json',
+                    BASE_URL + '/stream/track/' + encodedId + '.json',
+                    BASE_URL + '/stream/' + encodedId + '.json'
                 ];
                 for (const url of endpoints) {
                     try {
                         const data = await requestJson(url);
-                        const streams = data.streams || (data.url ? [data] : (Array.isArray(data) ? data : []));
-                        const first = streams.find(s => s && s.url);
-                        if (first) {
+                        const streams = (data.streams || (data.url ? [data] : (Array.isArray(data) ? data : [])))
+                            .filter(s => s && s.url)
+                            .sort((a, b) => scoreStream(b) - scoreStream(a));
+                        const best = streams[0];
+                        if (best) {
+                            const label = ((best.name || '') + ' ' + (best.title || '') + ' ' + (best.codec || '') + ' ' + (best.url || '')).toLowerCase();
+                            const isHiRes = label.includes('24-bit') || label.includes('24bit') || label.includes('hi-res') || label.includes('hires');
+                            const isFlac = isHiRes || label.includes('flac') || label.includes('lossless');
+                            const headers = best.behaviorHints && best.behaviorHints.proxyHeaders && best.behaviorHints.proxyHeaders.request
+                                ? best.behaviorHints.proxyHeaders.request
+                                : (best.headers || {});
                             return {
-                                url: first.url,
-                                headers: first.behaviorHints && first.behaviorHints.proxyHeaders && first.behaviorHints.proxyHeaders.request
-                                    ? first.behaviorHints.proxyHeaders.request
-                                    : (first.headers || {})
+                                url: String(best.url),
+                                headers: headers,
+                                mimeType: best.mimeType || (isFlac ? 'audio/flac' : 'audio/mp4'),
+                                codecs: best.codecs || best.codec || (isFlac ? 'flac' : 'mp4a.40.2'),
+                                bitrate: typeof best.bitrate === 'number' ? best.bitrate : (isHiRes ? 2304000 : (isFlac ? 1411000 : 320000)),
+                                sampleRate: typeof best.sampleRate === 'number' ? best.sampleRate : (isHiRes ? 96000 : 44100),
+                                variant: isHiRes ? 'hires' : (isFlac ? 'lossless' : 'standard')
                             };
                         }
                     } catch (_) {}
                 }
-                throw new Error('No playable stream found');
-            };
+                throw new Error('No playable stream found for ' + cleanId);
+            }
+
+            module.exports = { searchTracks, getTrackStreamUrl };
         """.trimIndent()
 
         return """
