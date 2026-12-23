@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026)
- * © Rukamori — github.com/rukamori
+ * © Rukamori — github.com
  * GPL-3.0 License | Contributors: see git history
  * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
  */
@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.ui.component
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,15 +63,33 @@ fun FloatingBarGlassBackground(
         Brush.verticalGradient(
             colors = if (isDarkSurface) {
                 listOf(
-                    Color.White.copy(alpha = 0.28f),
+                    Color.White.copy(alpha = 0.34f),
                     Color.White.copy(alpha = 0.08f),
-                    colorScheme.primary.copy(alpha = 0.14f),
+                    colorScheme.primary.copy(alpha = 0.22f),
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.72f),
-                    Color.White.copy(alpha = 0.22f),
-                    colorScheme.primary.copy(alpha = 0.16f),
+                    Color.White.copy(alpha = 0.78f),
+                    Color.White.copy(alpha = 0.24f),
+                    colorScheme.primary.copy(alpha = 0.18f),
+                )
+            },
+        )
+    }
+
+    val sheenBrush = remember(isDarkSurface) {
+        Brush.verticalGradient(
+            colors = if (isDarkSurface) {
+                listOf(
+                    Color.White.copy(alpha = 0.08f),
+                    Color.Transparent,
+                    Color.Black.copy(alpha = 0.14f),
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.32f),
+                    Color.Transparent,
+                    Color.Black.copy(alpha = 0.05f),
                 )
             },
         )
@@ -83,40 +102,60 @@ fun FloatingBarGlassBackground(
             surfaceColor = surfaceColor,
             isDarkSurface = isDarkSurface,
             rimBrush = rimBrush,
+            sheenBrush = sheenBrush,
             modifier = modifier,
         )
         return
     }
 
     val hazeInput = remember(hazeState) { HazeInput.Sources(hazeState) }
+    val baseBlurStyle = remember(surfaceColor, isDarkSurface) {
+        HazeBlurStyle {
+            backgroundColor(surfaceColor)
+            blurRadius(30.dp)
+            noiseFactor(0.03f)
+            colorEffects(
+                listOf(
+                    HazeColorEffect.tint(surfaceColor.copy(alpha = if (isDarkSurface) 0.42f else 0.36f)),
+                ),
+            )
+            fallbackColorEffect(HazeColorEffect.tint(surfaceColor))
+        }
+    }
     val glassStyle = remember(shape, surfaceColor, isDarkSurface) {
-        GlassStyle.clear.then {
+        GlassStyle.regular.then {
             shape(shape)
             backgroundColor(surfaceColor)
-            tint(surfaceColor.copy(alpha = if (isDarkSurface) 0.44f else 0.38f))
-            whitePoint(if (isDarkSurface) -0.04f else 0.12f)
-            contrast(0.08f)
-            chromaMultiplier(1.38f)
-            specularIntensity(0.68f)
-            edgeShadow(Color.Black.copy(alpha = if (isDarkSurface) 0.24f else 0.12f))
-            ambientResponse(0.24f)
+            tint(surfaceColor.copy(alpha = if (isDarkSurface) 0.34f else 0.28f))
+            whitePoint(if (isDarkSurface) -0.02f else 0.14f)
+            contrast(0.10f)
+            chromaMultiplier(1.45f)
+            specularIntensity(0.75f)
+            edgeShadow(Color.Black.copy(alpha = if (isDarkSurface) 0.28f else 0.14f))
+            ambientResponse(0.26f)
         }
     }
     Box(
         modifier = modifier
             .shadow(
-                elevation = 10.dp,
+                elevation = 12.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.25f),
-                spotColor = Color.Black.copy(alpha = 0.35f),
+                ambientColor = Color.Black.copy(alpha = 0.28f),
+                spotColor = Color.Black.copy(alpha = 0.38f),
             )
             .clip(shape)
+            .hazeBlur(
+                input = hazeInput,
+                style = baseBlurStyle,
+                expandLayerBounds = true,
+            )
             .hazeGlass(
                 input = hazeInput,
                 style = glassStyle,
                 performanceMode = HazePerformanceMode.Default,
                 expandLayerBounds = true,
             )
+            .background(brush = sheenBrush)
             .border(width = 1.dp, brush = rimBrush, shape = shape),
     )
 }
@@ -128,17 +167,18 @@ private fun FrostedGlassBackground(
     surfaceColor: Color,
     isDarkSurface: Boolean,
     rimBrush: Brush,
+    sheenBrush: Brush,
     modifier: Modifier,
 ) {
     val hazeInput = remember(hazeState) { HazeInput.Sources(hazeState) }
     val blurStyle = remember(surfaceColor, isDarkSurface) {
         HazeBlurStyle {
             backgroundColor(surfaceColor)
-            blurRadius(28.dp)
+            blurRadius(32.dp)
             noiseFactor(0.035f)
             colorEffects(
                 listOf(
-                    HazeColorEffect.tint(surfaceColor.copy(alpha = if (isDarkSurface) 0.56f else 0.48f)),
+                    HazeColorEffect.tint(surfaceColor.copy(alpha = if (isDarkSurface) 0.62f else 0.54f)),
                 ),
             )
             fallbackColorEffect(HazeColorEffect.tint(surfaceColor))
@@ -147,10 +187,10 @@ private fun FrostedGlassBackground(
     Box(
         modifier = modifier
             .shadow(
-                elevation = 8.dp,
+                elevation = 10.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.22f),
-                spotColor = Color.Black.copy(alpha = 0.30f),
+                ambientColor = Color.Black.copy(alpha = 0.24f),
+                spotColor = Color.Black.copy(alpha = 0.32f),
             )
             .clip(shape)
             .hazeBlur(
@@ -158,6 +198,7 @@ private fun FrostedGlassBackground(
                 style = blurStyle,
                 expandLayerBounds = true,
             )
+            .background(brush = sheenBrush)
             .border(width = 1.dp, brush = rimBrush, shape = shape),
     )
 }
