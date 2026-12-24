@@ -218,8 +218,7 @@ fun AppleMusicPlayerContent(
                     animatedVertical = null, 
                     videoUrl = canvasFallbackUrl,
                     videoUrlVertical = null, 
-                    static = null, 
-                    modifier = Modifier.fillMaxSize(),
+                    static = null,
                 )
                 // Gradasi lebur halus di bagian bawah video cover ke warna latar belakang
                 Box(
