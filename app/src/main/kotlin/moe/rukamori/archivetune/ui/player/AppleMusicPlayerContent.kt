@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Authentic Apple Music iOS Player Style for ExTunes
- * Supports both floating square cover & full-bleed animated cover (Canvas)
+ * Supports both floating square cover & full-bleed animated cover (CanvasVideo)
  * GPL-3.0 License
  */
 
@@ -83,7 +83,7 @@ import androidx.media3.common.Player.STATE_ENDED
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.canvas.CanvasArtwork
+import moe.rukamori.archivetune.canvas.CanvasVideo
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
@@ -97,7 +97,8 @@ import kotlin.math.sin
 @Composable
 fun AppleMusicPlayerContent(
     mediaMetadata: MediaMetadata,
-    canvas: CanvasArtwork?,
+    canvasPrimaryUrl: String?,
+    canvasFallbackUrl: String?,
     isPlayerExpanded: Boolean,
     playbackState: Int,
     isPlaying: Boolean,
@@ -121,7 +122,8 @@ fun AppleMusicPlayerContent(
     landscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val hasAnimatedCover = canvas != null && (!canvas.animated.isNullOrBlank() || !canvas.videoUrl.isNullOrBlank())
+    val activeCanvasUrl = canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
+    val hasAnimatedCover = activeCanvasUrl != null
 
     val c1 by animateColorAsState(
         targetValue = gradientColors.getOrElse(0) { Color(0xFF3E3B39) },
@@ -200,20 +202,19 @@ fun AppleMusicPlayerContent(
                 )
             },
     ) {
-        // MODE 2 (Seperti A$AP Rocky): Full-bleed Animated Cover jika lagu punya Canvas!
+        // MODE 2 (Seperti A$AP Rocky): Full-bleed Animated Cover jika lagu punya CanvasVideo!
         if (hasAnimatedCover && !landscape) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.66f)
+                    .fillMaxHeight(0.68f)
                     .align(Alignment.TopCenter),
             ) {
-                Thumbnail(
-                    canvas = canvas,
-                    sliderPositionProvider = { sliderPosition },
+                CanvasVideo(
+                    primaryUrl = canvasPrimaryUrl,
+                    fallbackUrl = canvasFallbackUrl,
+                    isPlaying = isPlaying && isPlayerExpanded,
                     modifier = Modifier.fillMaxSize(),
-                    isPlayerExpanded = isPlayerExpanded,
-                    applyStatusBarPadding = false,
                 )
                 // Gradasi lebur halus di bagian bawah video cover ke warna latar belakang
                 Box(
@@ -222,16 +223,16 @@ fun AppleMusicPlayerContent(
                         .background(
                             Brush.verticalGradient(
                                 0.0f to Color.Black.copy(alpha = 0.18f),
-                                0.52f to Color.Transparent,
-                                0.82f to c2.copy(alpha = 0.75f),
-                                1.0f to c3.copy(alpha = 0.96f),
+                                0.50f to Color.Transparent,
+                                0.80f to c2.copy(alpha = 0.78f),
+                                1.0f to c3.copy(alpha = 0.98f),
                             ),
                         ),
                 )
             }
         }
 
-        // Lapisan Konten UI Utama (mengikuti safe area status bar & navigation bar)
+        // Lapisan Konten UI Utama
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -299,7 +300,6 @@ fun AppleMusicPlayerContent(
                     .padding(bottom = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                // Judul + Badge [E] + Artis di kiri, tombol Bintang & ••• bulat di kanan
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -402,7 +402,7 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Scrubber Kapsul Tipis iOS (tanpa kotak Material!)
+                // Scrubber Kapsul Tipis iOS
                 Column(modifier = Modifier.fillMaxWidth()) {
                     IosPillSlider(
                         progress = progress,
@@ -516,7 +516,7 @@ fun AppleMusicPlayerContent(
                     )
                 }
 
-                // Ikon Lirik & Queue Halus di Bagian Bawah (menggantikan bar hitam bawaan)
+                // Ikon Lirik & Queue Halus di Bagian Bawah
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
