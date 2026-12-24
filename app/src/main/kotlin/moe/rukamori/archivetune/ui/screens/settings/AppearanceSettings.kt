@@ -826,6 +826,8 @@ fun AppearanceSettings(navController: NavController) {
                                 PlayerDesignStyle.V9 -> stringResource(R.string.player_design_v9)
                                 PlayerDesignStyle.V10 -> stringResource(R.string.player_design_v10)
                                 PlayerDesignStyle.V11 -> stringResource(R.string.player_design_v11)
+                                PlayerDesignStyle.APPLE_MUSIC -> "Apple Music"
+
                             }
                         },
                     )
