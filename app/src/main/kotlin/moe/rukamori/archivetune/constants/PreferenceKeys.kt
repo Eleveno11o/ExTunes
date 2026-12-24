@@ -737,6 +737,7 @@ enum class PlayerDesignStyle {
     V9,
     V10,
     V11,
+    APPLE_MUSIC, 
 }
 
 enum class PlayerBackgroundStyle {
