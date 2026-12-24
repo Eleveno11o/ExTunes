@@ -1775,6 +1775,8 @@ class MainActivity : ComponentActivity() {
                             if (isTvDevice) TvRippleThemeConfiguration else LocalRippleThemeConfiguration.current,
                         moe.rukamori.archivetune.ui.component.LocalBottomSheetPageState provides bottomSheetPageState,
                         moe.rukamori.archivetune.ui.component.LocalMenuState provides menuState,
+                        LocalExTunesBackdrop provides appBackdrop,
+
                     ) {
                         CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides screenBackDispatcherOwner) {
                             Row {
