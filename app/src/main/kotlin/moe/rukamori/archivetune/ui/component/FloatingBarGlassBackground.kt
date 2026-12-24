@@ -8,31 +8,41 @@
 package moe.rukamori.archivetune.ui.component
 
 import android.os.Build
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeInput
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
+
+val LocalExTunesBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 val isGlassBackgroundSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-private val BitChordDarkTint = Color(0xFF121216)
-private val BitChordLightTint = Color(0xFFF6F6FA)
+private const val BITCHORD_VIBRANCY = 1f
+private const val BITCHORD_BLUR_RADIUS_DP = 8f
+private const val BITCHORD_LENS_HEIGHT = 0.5f
+private const val BITCHORD_LENS_AMOUNT = 0.5f
+private const val BITCHORD_LENS_MAX_DP = 48f
+private const val BITCHORD_SURFACE_OPACITY = 0.40f
+private const val BITCHORD_RESOLUTION_SCALE = 0.33f
+private val GlassEdgeWidth = 0.5.dp
+private val GlassEdgeColor = Color.White.copy(alpha = 0.10f)
 
 @Composable
 fun FloatingBarGlassBackground(
@@ -41,7 +51,8 @@ fun FloatingBarGlassBackground(
     pureBlack: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (!isGlassBackgroundSupported) {
+    val backdrop = LocalExTunesBackdrop.current
+    if (!isGlassBackgroundSupported || backdrop == null) {
         FloatingBarBlurBackground(
             hazeState = hazeState,
             isAcrylic = false,
@@ -53,76 +64,39 @@ fun FloatingBarGlassBackground(
 
     val colorScheme = MaterialTheme.colorScheme
     val isDarkSurface = pureBlack || colorScheme.surface.luminance() < colorScheme.onSurface.luminance()
-    val themeTint = if (isDarkSurface) BitChordDarkTint else BitChordLightTint
+    val themeTint = if (isDarkSurface) Color(0xFF121212) else Color(0xFFFAFAFA)
+    val surfaceTintColor = themeTint.copy(alpha = BITCHORD_SURFACE_OPACITY)
 
-    // Pantulan cahaya pinggir atas & bawah (specular highlight) ala iOS 26 / BitChord
-    val directionalHighlight = remember(isDarkSurface) {
-        Brush.verticalGradient(
-            colors = if (isDarkSurface) {
-                listOf(
-                    Color.White.copy(alpha = 0.34f),
-                    Color.White.copy(alpha = 0.06f),
-                    Color.White.copy(alpha = 0.18f),
-                )
-            } else {
-                listOf(
-                    Color.White.copy(alpha = 0.90f),
-                    Color.White.copy(alpha = 0.24f),
-                    Color.Black.copy(alpha = 0.10f),
-                )
-            },
-        )
-    }
-
-    // Kilau permukaan halus agar tidak datar
-    val glassSheen = remember(isDarkSurface) {
-        Brush.verticalGradient(
-            colors = if (isDarkSurface) {
-                listOf(
-                    Color.White.copy(alpha = 0.08f),
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.14f),
-                )
-            } else {
-                listOf(
-                    Color.White.copy(alpha = 0.42f),
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.04f),
-                )
-            },
-        )
-    }
-
-    val hazeInput = remember(hazeState) { HazeInput.Sources(hazeState) }
-    val frostBlurStyle = remember(themeTint, isDarkSurface) {
-        HazeBlurStyle {
-            backgroundColor(themeTint)
-            blurRadius(28.dp)
-            noiseFactor(0f)
-            colorEffects(
-                listOf(
-                    HazeColorEffect.tint(themeTint.copy(alpha = if (isDarkSurface) 0.56f else 0.48f)),
-                ),
-            )
-            fallbackColorEffect(HazeColorEffect.tint(themeTint))
-        }
-    }
+    val density = LocalDensity.current
+    val blurPx = with(density) { BITCHORD_BLUR_RADIUS_DP.dp.toPx() } * BITCHORD_RESOLUTION_SCALE
+    val lensHeightPx = with(density) { (BITCHORD_LENS_HEIGHT * BITCHORD_LENS_MAX_DP).dp.toPx() } * BITCHORD_RESOLUTION_SCALE
+    val lensAmountPx = with(density) { (BITCHORD_LENS_AMOUNT * BITCHORD_LENS_MAX_DP).dp.toPx() } * BITCHORD_RESOLUTION_SCALE
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = 14.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.36f),
-                spotColor = Color.Black.copy(alpha = 0.46f),
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { shape },
+                effects = {
+                    colorControls(saturation = 1f + 0.5f * BITCHORD_VIBRANCY)
+                    blur(blurPx)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        lens(
+                            refractionHeight = lensHeightPx,
+                            refractionAmount = lensAmountPx,
+                            depthEffect = true,
+                            chromaticAberration = true,
+                        )
+                    }
+                },
+                highlight = { Highlight.Default },
+                shadow = { Shadow.Default },
+                onDrawSurface = {
+                    drawRect(color = surfaceTintColor, size = size)
+                },
+                backdropScale = BITCHORD_RESOLUTION_SCALE,
             )
             .clip(shape)
-            .hazeBlur(
-                input = hazeInput,
-                style = frostBlurStyle,
-                expandLayerBounds = true,
-            )
-            .background(brush = glassSheen)
-            .border(width = 0.85.dp, brush = directionalHighlight, shape = shape),
+            .border(GlassEdgeWidth, GlassEdgeColor, shape),
     )
 }
