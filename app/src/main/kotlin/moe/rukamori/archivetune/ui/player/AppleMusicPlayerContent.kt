@@ -215,6 +215,7 @@ fun AppleMusicPlayerContent(
                 CanvasVideo(
                     source = canvasSource,
                     animated = canvasPrimaryUrl,
+                    animatedVertical = null, 
                     videoUrl = canvasFallbackUrl,
                     static = null, 
                     isPlaying = isPlaying && isPlayerExpanded,
