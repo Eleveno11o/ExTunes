@@ -8,6 +8,7 @@
  * merged into this single Android source set. Package renamed accordingly.
  */
 package com.kyant.backdrop.internal
+@file:Suppress("DEPRECATION")
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.graphics.Paint
