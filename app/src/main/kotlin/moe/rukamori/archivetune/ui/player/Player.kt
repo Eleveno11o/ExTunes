@@ -1409,40 +1409,38 @@ fun BottomSheetPlayer(
                 }
             }
                         val appleMusicContent: @Composable (Boolean) -> Unit = { landscape ->
-                enrichedMetadata?.let { metadata ->
-                    AppleMusicPlayerContent(
-                        mediaMetadata = metadata,
-                        playbackState = playbackState,
-                        isPlaying = isPlaying,
-                        canSkipPrevious = canSkipPrevious,
-                        canSkipNext = canSkipNext,
-                        sliderPosition = sliderPosition,
-                        position = position,
-                        duration = duration,
-                        gradientColors = gradientColors,
-                        currentSongLiked = currentSongLiked,
-                        volumeFraction = deviceMusicVolumeController.volumeFraction,
-                        onVolumeChange = onPlayerVolumeChange,
-                        onCollapseClick = { state.collapseSoft() },
-                        onQueueClick = openQueue,
-                        onLyricsClick = { isLyricsScreenVisible = true },
-                        onSliderValueChange = onSliderValueChange,
-                        onSliderValueChangeFinished = onSliderValueChangeFinished,
-                        onMenuClick = { showPlayerMenu(metadata) },
-                        playerConnection = playerConnection,
-                        navController = navController,
-                        landscape = landscape,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = queueCollapsedHeight)
-                            .windowInsetsPadding(
-                                WindowInsets.systemBars.only(
-                                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                                ),
-                            ).nestedScroll(state.preUpPostDownNestedScrollConnection),
-                    )
-                }
-            }
+    enrichedMetadata?.let { metadata ->
+        AppleMusicPlayerContent(
+            mediaMetadata = metadata,
+            canvas = artworkCanvas,
+            isPlayerExpanded = state.isExpanded,
+            playbackState = playbackState,
+            isPlaying = isPlaying,
+            canSkipPrevious = canSkipPrevious,
+            canSkipNext = canSkipNext,
+            sliderPosition = sliderPosition,
+            position = position,
+            duration = duration,
+            gradientColors = gradientColors,
+            currentSongLiked = currentSongLiked,
+            volumeFraction = deviceMusicVolumeController.volumeFraction,
+            onVolumeChange = onPlayerVolumeChange,
+            onCollapseClick = { state.collapseSoft() },
+            onQueueClick = openQueue,
+            onLyricsClick = { isLyricsScreenVisible = true },
+            onSliderValueChange = onSliderValueChange,
+            onSliderValueChangeFinished = onSliderValueChangeFinished,
+            onMenuClick = { showPlayerMenu(metadata) },
+            playerConnection = playerConnection,
+            navController = navController,
+            landscape = landscape,
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(state.preUpPostDownNestedScrollConnection),
+        )
+    }
+}
+
 
 
             if (isLandscape) {
