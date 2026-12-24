@@ -215,7 +215,7 @@ fun AppleMusicPlayerContent(
                 CanvasVideo(
                     source = canvasSource,
                     animated = canvasPrimaryUrl,
-                    fallbackUrl = canvasFallbackUrl,
+                    videoUrl = canvasFallbackUrl,
                     static = null, 
                     isPlaying = isPlaying && isPlayerExpanded,
                     modifier = Modifier.fillMaxSize(),
