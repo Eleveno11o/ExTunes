@@ -205,7 +205,7 @@ fun AppleMusicPlayerContent(
             },
     ) {
         // MODE 2 (Seperti A$AP Rocky): Full-bleed Animated Cover jika lagu punya CanvasVideo!
-        if (hasAnimatedCover && !landscape) {
+        if (hasAnimatedCover && canvasSource != null && !landscape) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
