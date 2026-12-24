@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
@@ -50,6 +51,7 @@ fun FloatingBarGlassBackground(
     shape: RoundedCornerShape,
     pureBlack: Boolean,
     modifier: Modifier = Modifier,
+    exportedBackdrop: LayerBackdrop? = null,
 ) {
     val backdrop = LocalExTunesBackdrop.current
     if (!isGlassBackgroundSupported || backdrop == null) {
@@ -94,6 +96,7 @@ fun FloatingBarGlassBackground(
                 onDrawSurface = {
                     drawRect(color = surfaceTintColor, size = size)
                 },
+                exportedBackdrop = exportedBackdrop,
                 backdropScale = BITCHORD_RESOLUTION_SCALE,
             )
             .clip(shape)
