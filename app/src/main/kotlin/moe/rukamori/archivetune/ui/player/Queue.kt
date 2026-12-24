@@ -262,6 +262,7 @@ internal fun QueueFooter(
             .clickable(onClickLabel = stringResource(R.string.queue), onClick = onExpandQueue),
     ) {
         when (playerDesignStyle) {
+            PlayerDesignStyle.APPLE_MUSIC,
             PlayerDesignStyle.V2 -> {
                 QueueCollapsedContentV2(
                     showCodecOnPlayer = showCodecOnPlayer,
