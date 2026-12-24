@@ -213,6 +213,7 @@ fun AppleMusicPlayerContent(
                     .align(Alignment.TopCenter),
             ) {
                 CanvasVideo(
+                    source = canvasSource,
                     primaryUrl = canvasPrimaryUrl,
                     fallbackUrl = canvasFallbackUrl,
                     isPlaying = isPlaying && isPlayerExpanded,
