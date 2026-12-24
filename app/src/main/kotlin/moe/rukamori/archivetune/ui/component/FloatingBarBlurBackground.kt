@@ -32,8 +32,21 @@ fun FloatingBarBlurBackground(
     val blurStyle = remember(isAcrylic, surfaceColor) {
         HazeBlurStyle {
             backgroundColor(surfaceColor)
-            blurRadius(if (isAcrylic) 32.dp else 20.dp)
             blurRadius(if (isAcrylic) 32.dp else 8.dp)
             noiseFactor(if (isAcrylic) 0.12f else 0f)
             colorEffects(
                 listOf(
+                    HazeColorEffect.tint(surfaceColor.copy(alpha = if (isAcrylic) 0.72f else 0.56f)),
+                ),
+            )
+            fallbackColorEffect(HazeColorEffect.tint(surfaceColor))
+        }
+    }
+    Box(
+        modifier = modifier.hazeBlur(
+            input = hazeInput,
+            style = blurStyle,
+            expandLayerBounds = true,
+        ),
+    )
+}
