@@ -84,6 +84,7 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.canvas.CanvasVideo
+import moe.rukamori.archivetune.canvas.CanvasSource
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
@@ -97,6 +98,7 @@ import kotlin.math.sin
 @Composable
 fun AppleMusicPlayerContent(
     mediaMetadata: MediaMetadata,
+    canvasSource: CanvasSource?, 
     canvasPrimaryUrl: String?,
     canvasFallbackUrl: String?,
     isPlayerExpanded: Boolean,
