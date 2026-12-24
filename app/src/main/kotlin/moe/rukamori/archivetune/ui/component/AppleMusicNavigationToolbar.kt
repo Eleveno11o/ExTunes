@@ -98,6 +98,7 @@ internal fun AppleMusicNavigationToolbar(
     }
 
     val indicatorColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val barGlassBackdrop = rememberLayerBackdrop()
     val tabRowBackdrop = rememberLayerBackdrop()
 
     Box(
@@ -136,17 +137,16 @@ internal fun AppleMusicNavigationToolbar(
 
                     var dragPosition by remember { mutableFloatStateOf(selectedIndex.coerceAtLeast(0).toFloat()) }
 
-                    // Latar belakang bar utama
                     FloatingBarGlassBackground(
                         hazeState = hazeState,
                         shape = shape,
                         pureBlack = pureBlack,
+                        exportedBackdrop = barGlassBackdrop,
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(shape),
                     )
 
-                    // Gelembung kaca bawah saat diam (flat pill)
                     if (selectedIndex >= 0 && pillMotion.isFlat) {
                         FlatSelectionPill(
                             color = indicatorColor,
@@ -163,7 +163,6 @@ internal fun AppleMusicNavigationToolbar(
                         )
                     }
 
-                    // Baris ikon tab yang direkam oleh tabRowBackdrop agar ikut dibiaskan oleh lensa kaca di atasnya
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -211,12 +210,11 @@ internal fun AppleMusicNavigationToolbar(
                         }
                     }
 
-                    // Gelembung lensa kaca melayang (GlassSelectionPill) di atas tab saat berpindah/digeser!
                     if (selectedIndex >= 0 && !pillMotion.isFlat) {
                         GlassSelectionPill(
                             motion = pillMotion,
                             fillColor = indicatorColor,
-                            barGlass = null,
+                            barGlass = barGlassBackdrop,
                             tabRow = tabRowBackdrop,
                             modifier = Modifier.pillPlacement(
                                 center = {
