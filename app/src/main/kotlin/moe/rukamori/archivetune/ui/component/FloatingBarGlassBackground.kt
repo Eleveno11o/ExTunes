@@ -34,12 +34,12 @@ val LocalExTunesBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 val isGlassBackgroundSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-private const val BITCHORD_VIBRANCY = 1f
-private const val BITCHORD_BLUR_RADIUS_DP = 28f
-private const val BITCHORD_LENS_HEIGHT = 0.5f
-private const val BITCHORD_LENS_AMOUNT = 0.5f
-private const val BITCHORD_LENS_MAX_DP = 48f
-private const val BITCHORD_SURFACE_OPACITY = 0.54f
+private const val BITCHORD_VIBRANCY = 1.2f
+private const val BITCHORD_BLUR_RADIUS_DP = 20f
+private const val BITCHORD_LENS_HEIGHT = 0.85f
+private const val BITCHORD_LENS_AMOUNT = 0.85f
+private const val BITCHORD_LENS_MAX_DP = 56f
+private const val BITCHORD_SURFACE_OPACITY = 0.48f
 private const val BITCHORD_RESOLUTION_SCALE = 0.33f
 private val GlassEdgeWidth = 0.5.dp
 private val GlassEdgeColor = Color.White.copy(alpha = 0.10f)
