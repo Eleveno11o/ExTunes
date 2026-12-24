@@ -986,6 +986,7 @@ fun PlayerPlaybackControls(
     )
 
     when (playerDesignStyle) {
+        PlayerDesignStyle.APPLE_MUSIC,
         PlayerDesignStyle.V2 -> {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth(),
