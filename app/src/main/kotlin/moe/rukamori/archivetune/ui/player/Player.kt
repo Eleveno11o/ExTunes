@@ -1412,7 +1412,8 @@ fun BottomSheetPlayer(
     enrichedMetadata?.let { metadata ->
         AppleMusicPlayerContent(
             mediaMetadata = metadata,
-            canvas = artworkCanvas,
+            canvasPrimaryUrl = artworkCanvas?.animated,
+            canvasFallbackUrl = artworkCanvas?.videoUrl,
             isPlayerExpanded = state.isExpanded,
             playbackState = playbackState,
             isPlaying = isPlaying,
@@ -1440,8 +1441,6 @@ fun BottomSheetPlayer(
         )
     }
 }
-
-
 
             if (isLandscape) {
                 if (playerDesignStyle == PlayerDesignStyle.V5) {
