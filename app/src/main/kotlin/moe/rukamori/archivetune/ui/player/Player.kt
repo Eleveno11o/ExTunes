@@ -1412,6 +1412,7 @@ fun BottomSheetPlayer(
     enrichedMetadata?.let { metadata ->
         AppleMusicPlayerContent(
             mediaMetadata = metadata,
+            canvasSource = artworkCanvas?.source,
             canvasPrimaryUrl = artworkCanvas?.animated,
             canvasFallbackUrl = artworkCanvas?.videoUrl,
             isPlayerExpanded = state.isExpanded,
