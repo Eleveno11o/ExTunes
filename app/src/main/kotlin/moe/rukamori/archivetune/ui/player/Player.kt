@@ -1678,6 +1678,9 @@ fun BottomSheetPlayer(
                     }
                 } else if (playerDesignStyle == PlayerDesignStyle.V11) {
                     v11Content(true)
+                    } else if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
+    appleMusicContent(true)
+
                 } else {
                     LandscapePlayerLayout(
                         modifier = Modifier
@@ -1972,6 +1975,9 @@ fun BottomSheetPlayer(
                     }
                 } else if (playerDesignStyle == PlayerDesignStyle.V11) {
                     v11Content(false)
+                    } else if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
+    appleMusicContent(false)
+
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
