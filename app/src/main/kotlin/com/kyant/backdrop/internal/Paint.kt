@@ -7,8 +7,9 @@
  * scale for cheaper effect rendering. KMP expect/actual declarations were
  * merged into this single Android source set. Package renamed accordingly.
  */
-package com.kyant.backdrop.internal
 @file:Suppress("DEPRECATION")
+
+package com.kyant.backdrop.internal
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.graphics.Paint
