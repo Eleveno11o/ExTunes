@@ -995,7 +995,11 @@ class MainActivity : ComponentActivity() {
                     val menuAccountImageUrl by homeViewModel.accountImageUrl.collectAsStateWithLifecycle()
                     val menuHazeState = rememberHazeState()
                     val floatingBarsHazeState = rememberHazeState()
-                    val appBackdrop = rememberLayerBackdrop()
+                   val backdropFillColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+val appBackdrop = rememberLayerBackdrop {
+    drawRect(backdropFillColor)
+    drawContent()
+}
                     val navigationBarBackgroundStyle by rememberEnumPreference(
                         key = NavigationBarBackgroundStyleKey,
                         defaultValue = NavigationBarBackgroundStyle.THEME,
