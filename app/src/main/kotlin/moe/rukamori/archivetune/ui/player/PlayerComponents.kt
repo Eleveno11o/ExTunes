@@ -306,7 +306,7 @@ fun PlayerTopActions(
     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
 
     when (playerDesignStyle) {
-        PlayerDesignStyle.APPLE_MUSIC
+        PlayerDesignStyle.APPLE_MUSIC, 
         PlayerDesignStyle.V2 -> {
             val shareShape =
                 RoundedCornerShape(
