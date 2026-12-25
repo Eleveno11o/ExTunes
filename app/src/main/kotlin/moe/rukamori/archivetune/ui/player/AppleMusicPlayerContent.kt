@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Authentic Apple Music iOS Player Style for ExTunes
- * Dynamic cover color mesh gradient + Apple Music Lossless/Codec badge + custom iOS glyphs
+ * Balanced dynamic cover gradient + Lossless/Codec specs + KWGT-tuned iOS transport glyphs
  * GPL-3.0 License
  */
 
@@ -74,7 +74,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -137,13 +139,14 @@ fun AppleMusicPlayerContent(
     val activeCanvasUrl = canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
     val hasAnimatedCover = activeCanvasUrl != null
 
-    val rawC1 = gradientColors.getOrElse(0) { Color(0xFF28355E) }
-    val rawC2 = gradientColors.getOrElse(1) { rawC1.copy(alpha = 0.75f) }
+    val rawC1 = gradientColors.getOrElse(0) { Color(0xFF3E528A) }
+    val rawC2 = gradientColors.getOrElse(1) { rawC1 }
     val rawC3 = gradientColors.getOrElse(2) { rawC2 }
 
-    val tunedC1 = remember(rawC1) { tuneAppleMusicBackdropColor(rawC1, targetMaxLuminance = 0.28f) }
-    val tunedC2 = remember(rawC2) { tuneAppleMusicBackdropColor(rawC2, targetMaxLuminance = 0.20f) }
-    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.13f) }
+    // Warna latar belakang cerah & seimbang mengikuti sampul album
+    val tunedC1 = remember(rawC1) { tuneAppleMusicBackdropColor(rawC1, targetMaxLuminance = 0.46f) }
+    val tunedC2 = remember(rawC2) { tuneAppleMusicBackdropColor(rawC2, targetMaxLuminance = 0.36f) }
+    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.24f) }
 
     val c1 by animateColorAsState(targetValue = tunedC1, animationSpec = tween(900), label = "amC1")
     val c2 by animateColorAsState(targetValue = tunedC2, animationSpec = tween(900), label = "amC2")
@@ -207,9 +210,9 @@ fun AppleMusicPlayerContent(
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.10f),
+                            Color.Black.copy(alpha = 0.06f),
+                            Color.Black.copy(alpha = 0.14f),
                             Color.Black.copy(alpha = 0.24f),
-                            Color.Black.copy(alpha = 0.42f),
                         ),
                     ),
                 )
@@ -235,7 +238,7 @@ fun AppleMusicPlayerContent(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.16f),
+                                0.0f to Color.Black.copy(alpha = 0.14f),
                                 0.52f to Color.Transparent,
                                 0.80f to c2.copy(alpha = 0.82f),
                                 1.0f to c3,
@@ -257,18 +260,16 @@ fun AppleMusicPlayerContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Grabber pill tipis khas iOS
             Box(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .width(36.dp)
                     .height(5.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.36f))
+                    .background(Color.White.copy(alpha = 0.38f))
                     .clickable { onCollapseClick() },
             )
 
-            // Sampul Album Kotak Membulat Besar
             if (!hasAnimatedCover || landscape) {
                 Box(
                     modifier = Modifier
@@ -305,14 +306,12 @@ fun AppleMusicPlayerContent(
                 Spacer(modifier = Modifier.weight(1f))
             }
 
-            // Bagian Kontrol Bawah Khas Apple Music iOS
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Judul + Badge [E] + Artis + Bintang & •••
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -368,7 +367,7 @@ fun AppleMusicPlayerContent(
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Normal,
                             ),
-                            color = Color.White.copy(alpha = 0.68f),
+                            color = Color.White.copy(alpha = 0.72f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -386,7 +385,7 @@ fun AppleMusicPlayerContent(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.16f))
+                            .background(Color.White.copy(alpha = 0.18f))
                             .clickable { playerConnection.toggleLike() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -402,7 +401,7 @@ fun AppleMusicPlayerContent(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.16f))
+                            .background(Color.White.copy(alpha = 0.18f))
                             .clickable { onMenuClick() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -415,7 +414,6 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Scrubber Kapsul Tipis iOS + Badge Codec & Detail (kbps · kHz · bit) di tengah bawahnya!
                 Column(modifier = Modifier.fillMaxWidth()) {
                     IosPillSlider(
                         progress = progress,
@@ -436,10 +434,9 @@ fun AppleMusicPlayerContent(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = Color.White.copy(alpha = 0.52f),
+                            color = Color.White.copy(alpha = 0.58f),
                         )
 
-                        // Badge Codec + Detail Teknis (kbps · kHz · bit) khas Apple Music iOS
                         if (currentFormat != null) {
                             AppleMusicAudioQualityBadge(format = currentFormat)
                         }
@@ -450,16 +447,15 @@ fun AppleMusicPlayerContent(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = Color.White.copy(alpha = 0.52f),
+                            color = Color.White.copy(alpha = 0.58f),
                         )
                     }
                 }
 
-                // Kontrol Pemutar Khas Apple Music iOS
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 2.dp),
+                        .padding(horizontal = 20.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -495,7 +491,6 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Slider Volume Kapsul Tipis iOS
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -504,7 +499,7 @@ fun AppleMusicPlayerContent(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.52f),
+                        tint = Color.White.copy(alpha = 0.58f),
                         modifier = Modifier.size(16.dp),
                     )
                     Box(modifier = Modifier.weight(1f)) {
@@ -517,12 +512,11 @@ fun AppleMusicPlayerContent(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.52f),
+                        tint = Color.White.copy(alpha = 0.58f),
                         modifier = Modifier.size(16.dp),
                     )
                 }
 
-                // Ikon Lirik & Queue Halus di Bagian Bawah
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -534,7 +528,7 @@ fun AppleMusicPlayerContent(
                         Icon(
                             painter = painterResource(R.drawable.lyrics),
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.58f),
+                            tint = Color.White.copy(alpha = 0.65f),
                             modifier = Modifier.size(21.dp),
                         )
                     }
@@ -542,7 +536,7 @@ fun AppleMusicPlayerContent(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.58f),
+                            tint = Color.White.copy(alpha = 0.65f),
                             modifier = Modifier.size(23.dp),
                         )
                     }
@@ -561,7 +555,6 @@ private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
             format.formattedSampleRate()?.let { add(it) }
             val bitDepth = when {
                 codec.equals("Lossless", ignoreCase = true) && (format.sampleRate ?: 0) > 48000 -> "24-bit"
-                codec.equals("Lossless", ignoreCase = true) -> "16-bit"
                 else -> "16-bit"
             }
             add(bitDepth)
@@ -573,11 +566,10 @@ private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        // Kapsul Codec khas Apple Music (e.g. Lossless / OPUS / AAC)
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(5.dp))
-                .background(Color.White.copy(alpha = 0.14f))
+                .background(Color.White.copy(alpha = 0.16f))
                 .padding(horizontal = 7.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -585,7 +577,7 @@ private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
             Icon(
                 imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.82f),
+                tint = Color.White.copy(alpha = 0.88f),
                 modifier = Modifier.size(11.dp),
             )
             Text(
@@ -595,11 +587,10 @@ private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.3.sp,
                 ),
-                color = Color.White.copy(alpha = 0.85f),
+                color = Color.White.copy(alpha = 0.90f),
             )
         }
 
-        // Detail kbps · kHz · bit tepat di bawah badge codec
         if (specsText.isNotBlank()) {
             Text(
                 text = specsText,
@@ -608,7 +599,7 @@ private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.2.sp,
                 ),
-                color = Color.White.copy(alpha = 0.48f),
+                color = Color.White.copy(alpha = 0.56f),
                 maxLines = 1,
             )
         }
@@ -618,18 +609,18 @@ private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
 private fun tuneAppleMusicBackdropColor(color: Color, targetMaxLuminance: Float): Color {
     val lum = color.luminance()
     return if (lum > targetMaxLuminance && lum > 0.001f) {
-        val factor = (targetMaxLuminance / lum).coerceIn(0.25f, 0.85f)
+        val factor = (targetMaxLuminance / lum).coerceIn(0.45f, 0.92f)
         Color(
             red = (color.red * factor).coerceIn(0f, 1f),
             green = (color.green * factor).coerceIn(0f, 1f),
             blue = (color.blue * factor).coerceIn(0f, 1f),
             alpha = 1f,
         )
-    } else if (lum < 0.03f) {
+    } else if (lum < 0.08f) {
         Color(
-            red = (color.red + 0.06f).coerceIn(0f, 1f),
-            green = (color.green + 0.06f).coerceIn(0f, 1f),
-            blue = (color.blue + 0.08f).coerceIn(0f, 1f),
+            red = (color.red + 0.14f).coerceIn(0f, 1f),
+            green = (color.green + 0.14f).coerceIn(0f, 1f),
+            blue = (color.blue + 0.16f).coerceIn(0f, 1f),
             alpha = 1f,
         )
     } else {
@@ -680,7 +671,6 @@ private fun ApplePlayPauseGlyph(
 ) {
     Canvas(modifier = modifier) {
         if (isPlaying) {
-            // Dua batang vertikal tegas & agak kotak dengan sudut bulat tipis (persis contoh KWGT)
             val barWidth = size.width * 0.27f
             val barHeight = size.height * 0.78f
             val gap = size.width * 0.16f
@@ -717,9 +707,9 @@ private fun ApplePlayPauseGlyph(
             drawPath(
                 path = path,
                 color = color,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                style = Stroke(
                     width = size.width * 0.06f,
-                    join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    join = StrokeJoin.Round,
                 ),
             )
         }
@@ -733,65 +723,28 @@ private fun AppleSkipGlyph(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
-        // Dua segitiga rapat dengan sudut tumpul ringan & tanpa garis vertikal (persis contoh KWGT)
         val w = size.width
         val h = size.height
         val top = h * 0.22f
         val bottom = h * 0.78f
         val midY = h * 0.50f
         val triWidth = w * 0.45f
-        val roundStroke = androidx.compose.ui.graphics.drawscope.Stroke(
+        val roundStroke = Stroke(
             width = w * 0.055f,
-            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            join = StrokeJoin.Round,
         )
 
         if (isNext) {
-            drawRoundedTriangle(
-                color = color,
-                left = w * 0.07f,
-                right = w * 0.07f + triWidth,
-                top = top,
-                bottom = bottom,
-                midY = midY,
-                pointRight = true,
-                stroke = roundStroke,
-            )
-            drawRoundedTriangle(
-                color = color,
-                left = w * 0.48f,
-                right = w * 0.48f + triWidth,
-                top = top,
-                bottom = bottom,
-                midY = midY,
-                pointRight = true,
-                stroke = roundStroke,
-            )
+            drawRoundedTriangle(color, w * 0.07f, w * 0.07f + triWidth, top, bottom, midY, true, roundStroke)
+            drawRoundedTriangle(color, w * 0.48f, w * 0.48f + triWidth, top, bottom, midY, true, roundStroke)
         } else {
-            drawRoundedTriangle(
-                color = color,
-                left = w * 0.07f,
-                right = w * 0.07f + triWidth,
-                top = top,
-                bottom = bottom,
-                midY = midY,
-                pointRight = false,
-                stroke = roundStroke,
-            )
-            drawRoundedTriangle(
-                color = color,
-                left = w * 0.48f,
-                right = w * 0.48f + triWidth,
-                top = top,
-                bottom = bottom,
-                midY = midY,
-                pointRight = false,
-                stroke = roundStroke,
-            )
+            drawRoundedTriangle(color, w * 0.07f, w * 0.07f + triWidth, top, bottom, midY, false, roundStroke)
+            drawRoundedTriangle(color, w * 0.48f, w * 0.48f + triWidth, top, bottom, midY, false, roundStroke)
         }
     }
 }
 
-private fun DrawScope.drawTriangle(
+private fun DrawScope.drawRoundedTriangle(
     color: Color,
     left: Float,
     right: Float,
@@ -799,6 +752,7 @@ private fun DrawScope.drawTriangle(
     bottom: Float,
     midY: Float,
     pointRight: Boolean,
+    stroke: Stroke,
 ) {
     val path = Path().apply {
         if (pointRight) {
@@ -813,6 +767,7 @@ private fun DrawScope.drawTriangle(
         close()
     }
     drawPath(path = path, color = color)
+    drawPath(path = path, color = color, style = stroke)
 }
 
 @Composable
