@@ -1411,8 +1411,9 @@ fun BottomSheetPlayer(
                         val appleMusicContent: @Composable (Boolean) -> Unit = { landscape ->
     enrichedMetadata?.let { metadata ->
         AppleMusicPlayerContent(
-            mediaMetadata = metadata,
-            canvasSource = artworkCanvas?.source,
+            mediaMetadata = metadata, 
+            canvacurrentFormat = currentFormat,
+            sSource = artworkCanvas?.source,
             canvasPrimaryUrl = artworkCanvas?.animated,
             canvasFallbackUrl = artworkCanvas?.videoUrl,
             isPlayerExpanded = state.isExpanded,
