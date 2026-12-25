@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Authentic Apple Music iOS Player Style for ExTunes
- * Balanced dynamic cover gradient + Lossless/Codec specs + KWGT-tuned iOS transport glyphs
+ * Rotating dual-layer Gaussian blurred artwork mesh + Lossless/Codec specs + iOS transport glyphs
  * GPL-3.0 License
  */
 
@@ -65,8 +65,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -103,8 +103,6 @@ import moe.rukamori.archivetune.ui.utils.highRes
 import moe.rukamori.archivetune.ui.utils.navigateToAlbum
 import moe.rukamori.archivetune.ui.utils.navigateToArtist
 import moe.rukamori.archivetune.utils.makeTimeString
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 fun AppleMusicPlayerContent(
@@ -138,29 +136,34 @@ fun AppleMusicPlayerContent(
 ) {
     val activeCanvasUrl = canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
     val hasAnimatedCover = activeCanvasUrl != null
+    val highResUrl = remember(mediaMetadata.thumbnailUrl) { mediaMetadata.thumbnailUrl?.highRes() }
 
-    val rawC1 = gradientColors.getOrElse(0) { Color(0xFF3E528A) }
-    val rawC2 = gradientColors.getOrElse(1) { rawC1 }
+    val rawC2 = gradientColors.getOrElse(1) { gradientColors.firstOrNull() ?: Color(0xFF28282E) }
     val rawC3 = gradientColors.getOrElse(2) { rawC2 }
+    val tunedC2 = remember(rawC2) { tuneAppleMusicBackdropColor(rawC2, targetMaxLuminance = 0.34f) }
+    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.22f) }
 
-    // Warna latar belakang cerah & seimbang mengikuti sampul album
-    val tunedC1 = remember(rawC1) { tuneAppleMusicBackdropColor(rawC1, targetMaxLuminance = 0.46f) }
-    val tunedC2 = remember(rawC2) { tuneAppleMusicBackdropColor(rawC2, targetMaxLuminance = 0.36f) }
-    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.24f) }
-
-    val c1 by animateColorAsState(targetValue = tunedC1, animationSpec = tween(900), label = "amC1")
     val c2 by animateColorAsState(targetValue = tunedC2, animationSpec = tween(900), label = "amC2")
     val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amC3")
 
-    val infiniteTransition = rememberInfiniteTransition(label = "amMesh")
-    val angle by infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "amArtworkMesh")
+    val rotation1 by infiniteTransition.animateFloat(
         initialValue = 0f,
-        targetValue = (2f * Math.PI).toFloat(),
+        targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 15000, easing = LinearEasing),
+            animation = tween(durationMillis = 28000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
-        label = "amMeshAngle",
+        label = "amArtRot1",
+    )
+    val rotation2 by infiniteTransition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 36000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "amArtRot2",
     )
 
     val artworkScale by animateFloatAsState(
@@ -180,44 +183,53 @@ fun AppleMusicPlayerContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(c3)
-            .drawBehind {
-                val r = size.maxDimension * 0.88f
-                val cx1 = size.width * 0.5f + cos(angle) * size.width * 0.28f
-                val cy1 = size.height * 0.28f + sin(angle) * size.height * 0.14f
-                val cx2 = size.width * 0.5f - cos(angle) * size.width * 0.28f
-                val cy2 = size.height * 0.72f - sin(angle) * size.height * 0.14f
-
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(c1, c2, c3),
-                    ),
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(c1.copy(alpha = 0.92f), Color.Transparent),
-                        center = Offset(cx1, cy1),
-                        radius = r,
-                    ),
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(c2.copy(alpha = 0.85f), Color.Transparent),
-                        center = Offset(cx2, cy2),
-                        radius = r,
-                    ),
-                )
-                drawRect(
-                    brush = Brush.verticalGradient(
+            .background(c3),
+    ) {
+        // Latar belakang asli Apple Music: 2 salinan gambar sampul yang diperbesar, diputar berlawanan, & diburamkan tebal
+        AsyncImage(
+            model = highResUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.95f
+                    scaleY = 1.95f
+                    rotationZ = rotation1
+                }
+                .blur(85.dp),
+        )
+        AsyncImage(
+            model = highResUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 2.35f
+                    scaleY = 2.35f
+                    rotationZ = rotation2
+                    translationX = size.width * 0.14f
+                    translationY = -size.height * 0.12f
+                    alpha = 0.68f
+                }
+                .blur(95.dp),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.06f),
                             Color.Black.copy(alpha = 0.14f),
-                            Color.Black.copy(alpha = 0.24f),
+                            Color.Black.copy(alpha = 0.22f),
+                            Color.Black.copy(alpha = 0.34f),
                         ),
                     ),
-                )
-            },
-    ) {
+                ),
+        )
+
+        // Full-bleed Animated Cover (CanvasVideo) jika tersedia
         if (hasAnimatedCover && canvasSource != null && !landscape) {
             Box(
                 modifier = Modifier
@@ -295,7 +307,7 @@ fun AppleMusicPlayerContent(
                             .background(Color(0xFF1C1C20)),
                     ) {
                         AsyncImage(
-                            model = mediaMetadata.thumbnailUrl?.highRes(),
+                            model = highResUrl,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -434,7 +446,7 @@ fun AppleMusicPlayerContent(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = Color.White.copy(alpha = 0.58f),
+                            color = Color.White.copy(alpha = 0.62f),
                         )
 
                         if (currentFormat != null) {
@@ -447,7 +459,7 @@ fun AppleMusicPlayerContent(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = Color.White.copy(alpha = 0.58f),
+                            color = Color.White.copy(alpha = 0.62f),
                         )
                     }
                 }
@@ -499,7 +511,7 @@ fun AppleMusicPlayerContent(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.58f),
+                        tint = Color.White.copy(alpha = 0.62f),
                         modifier = Modifier.size(16.dp),
                     )
                     Box(modifier = Modifier.weight(1f)) {
@@ -512,7 +524,7 @@ fun AppleMusicPlayerContent(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.58f),
+                        tint = Color.White.copy(alpha = 0.62f),
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -528,7 +540,7 @@ fun AppleMusicPlayerContent(
                         Icon(
                             painter = painterResource(R.drawable.lyrics),
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.65f),
+                            tint = Color.White.copy(alpha = 0.68f),
                             modifier = Modifier.size(21.dp),
                         )
                     }
@@ -536,7 +548,7 @@ fun AppleMusicPlayerContent(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.65f),
+                            tint = Color.White.copy(alpha = 0.68f),
                             modifier = Modifier.size(23.dp),
                         )
                     }
@@ -599,7 +611,7 @@ private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.2.sp,
                 ),
-                color = Color.White.copy(alpha = 0.56f),
+                color = Color.White.copy(alpha = 0.58f),
                 maxLines = 1,
             )
         }
