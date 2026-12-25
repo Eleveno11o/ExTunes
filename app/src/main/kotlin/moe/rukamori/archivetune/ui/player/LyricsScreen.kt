@@ -700,6 +700,15 @@ fun LyricsScreen(
 
 @Composable
 private fun LyricsScreenBackground(
+    val playerDesignStyle by rememberEnumPreference(PlayerDesignStyleKey, PlayerDesignStyle.V4)
+if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC && style != LyricsBackgroundStyle.FOLLOW_THEME) {
+    AppleMusicRotatingArtworkBackground(
+        thumbnailUrl = mediaMetadata.thumbnailUrl,
+        gradientColors = gradientColors,
+        modifier = modifier.fillMaxSize(),
+    )
+    return
+}
     style: LyricsBackgroundStyle,
     mediaMetadata: MediaMetadata,
     gradientColors: List<Color>,
