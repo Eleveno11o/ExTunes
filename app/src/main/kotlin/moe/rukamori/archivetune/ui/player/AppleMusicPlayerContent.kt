@@ -193,8 +193,8 @@ fun AppleMusicPlayerContent(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = 1.95f
-                    scaleY = 1.95f
+                    scaleX = 3.2f
+                    scaleY = 3.2f
                     rotationZ = rotation1
                 }
                 .blur(85.dp),
@@ -206,8 +206,8 @@ fun AppleMusicPlayerContent(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = 2.35f
-                    scaleY = 2.35f
+                    scaleX = 3.6f
+                    scaleY = 3.6f
                     rotationZ = rotation2
                     translationX = size.width * 0.14f
                     translationY = -size.height * 0.12f
