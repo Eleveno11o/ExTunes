@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Authentic Apple Music iOS Player Style for ExTunes
- * Supports both floating square cover & full-bleed animated cover (CanvasVideo)
+ * Dynamic cover color mesh gradient + custom Apple Music iOS transport glyphs
  * GPL-3.0 License
  */
 
@@ -17,11 +17,14 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,11 +50,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,10 +67,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -83,8 +87,8 @@ import androidx.media3.common.Player.STATE_ENDED
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.canvas.CanvasVideo
 import moe.rukamori.archivetune.canvas.CanvasSource
+import moe.rukamori.archivetune.canvas.CanvasVideo
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
@@ -98,7 +102,7 @@ import kotlin.math.sin
 @Composable
 fun AppleMusicPlayerContent(
     mediaMetadata: MediaMetadata,
-    canvasSource: CanvasSource?, 
+    canvasSource: CanvasSource?,
     canvasPrimaryUrl: String?,
     canvasFallbackUrl: String?,
     isPlayerExpanded: Boolean,
@@ -127,28 +131,25 @@ fun AppleMusicPlayerContent(
     val activeCanvasUrl = canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
     val hasAnimatedCover = activeCanvasUrl != null
 
-    val c1 by animateColorAsState(
-        targetValue = gradientColors.getOrElse(0) { Color(0xFF3E3B39) },
-        animationSpec = tween(1000),
-        label = "amC1",
-    )
-    val c2 by animateColorAsState(
-        targetValue = gradientColors.getOrElse(1) { Color(0xFF252322) },
-        animationSpec = tween(1000),
-        label = "amC2",
-    )
-    val c3 by animateColorAsState(
-        targetValue = gradientColors.getOrElse(2) { Color(0xFF141313) },
-        animationSpec = tween(1000),
-        label = "amC3",
-    )
+    // Mengambil warna sampul album yang kaya & meredupkan kecerahan berlebihan agar tetap nyaman dilihat
+    val rawC1 = gradientColors.getOrElse(0) { Color(0xFF28355E) }
+    val rawC2 = gradientColors.getOrElse(1) { rawC1.copy(alpha = 0.75f) }
+    val rawC3 = gradientColors.getOrElse(2) { rawC2 }
+
+    val tunedC1 = remember(rawC1) { tuneAppleMusicBackdropColor(rawC1, targetMaxLuminance = 0.28f) }
+    val tunedC2 = remember(rawC2) { tuneAppleMusicBackdropColor(rawC2, targetMaxLuminance = 0.20f) }
+    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.13f) }
+
+    val c1 by animateColorAsState(targetValue = tunedC1, animationSpec = tween(900), label = "amC1")
+    val c2 by animateColorAsState(targetValue = tunedC2, animationSpec = tween(900), label = "amC2")
+    val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amC3")
 
     val infiniteTransition = rememberInfiniteTransition(label = "amMesh")
     val angle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * Math.PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
+            animation = tween(durationMillis = 15000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "amMeshAngle",
@@ -171,24 +172,29 @@ fun AppleMusicPlayerContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF121214))
+            .background(c3)
             .drawBehind {
-                val r = size.maxDimension * 0.8f
-                val cx1 = size.width * 0.5f + cos(angle) * size.width * 0.25f
-                val cy1 = size.height * 0.30f + sin(angle) * size.height * 0.12f
-                val cx2 = size.width * 0.5f - cos(angle) * size.width * 0.25f
-                val cy2 = size.height * 0.70f - sin(angle) * size.height * 0.12f
+                val r = size.maxDimension * 0.88f
+                val cx1 = size.width * 0.5f + cos(angle) * size.width * 0.28f
+                val cy1 = size.height * 0.28f + sin(angle) * size.height * 0.14f
+                val cx2 = size.width * 0.5f - cos(angle) * size.width * 0.28f
+                val cy2 = size.height * 0.72f - sin(angle) * size.height * 0.14f
 
                 drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(c1, c2, c3),
+                    ),
+                )
+                drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(c1.copy(alpha = 0.72f), Color.Transparent),
+                        colors = listOf(c1.copy(alpha = 0.92f), Color.Transparent),
                         center = Offset(cx1, cy1),
                         radius = r,
                     ),
                 )
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(c2.copy(alpha = 0.62f), Color.Transparent),
+                        colors = listOf(c2.copy(alpha = 0.85f), Color.Transparent),
                         center = Offset(cx2, cy2),
                         radius = r,
                     ),
@@ -196,9 +202,9 @@ fun AppleMusicPlayerContent(
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.15f),
-                            c3.copy(alpha = 0.50f),
-                            Color.Black.copy(alpha = 0.65f),
+                            Color.Black.copy(alpha = 0.10f),
+                            Color.Black.copy(alpha = 0.24f),
+                            Color.Black.copy(alpha = 0.42f),
                         ),
                     ),
                 )
@@ -215,28 +221,27 @@ fun AppleMusicPlayerContent(
                 CanvasVideo(
                     source = canvasSource,
                     animated = canvasPrimaryUrl,
-                    animatedVertical = null, 
+                    animatedVertical = null,
                     videoUrl = canvasFallbackUrl,
-                    videoUrlVertical = null, 
+                    videoUrlVertical = null,
                     static = null,
                 )
-                // Gradasi lebur halus di bagian bawah video cover ke warna latar belakang
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.18f),
-                                0.50f to Color.Transparent,
-                                0.80f to c2.copy(alpha = 0.78f),
-                                1.0f to c3.copy(alpha = 0.98f),
+                                0.0f to Color.Black.copy(alpha = 0.16f),
+                                0.52f to Color.Transparent,
+                                0.80f to c2.copy(alpha = 0.82f),
+                                1.0f to c3,
                             ),
                         ),
                 )
             }
         }
 
-        // Lapisan Konten UI Utama
+        // Konten Utama
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -249,18 +254,18 @@ fun AppleMusicPlayerContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Grabber pill tipis khas iOS sheet di paling atas
+            // Grabber pill tipis khas iOS
             Box(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .width(36.dp)
                     .height(5.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.38f))
+                    .background(Color.White.copy(alpha = 0.36f))
                     .clickable { onCollapseClick() },
             )
 
-            // MODE 1 (Seperti Playboi Carti): Sampul Album Kotak Membulat Besar jika tidak ada Animated Cover
+            // MODE 1 (Seperti Playboi Carti): Sampul Album Kotak Membulat Besar
             if (!hasAnimatedCover || landscape) {
                 Box(
                     modifier = Modifier
@@ -297,13 +302,14 @@ fun AppleMusicPlayerContent(
                 Spacer(modifier = Modifier.weight(1f))
             }
 
-            // Kontrol Bawah Khas Apple Music iOS
+            // Bagian Kontrol Bawah Khas Apple Music iOS
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                // Judul + Badge [E] + Artis + Bintang & •••
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -439,28 +445,24 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Tombol Play/Pause Besar Tanpa Lingkaran
+                // Kontrol Pemutar Khas Apple Music iOS (Ikon Kustom Rapat & Membulat Elegan)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(
-                        onClick = { playerConnection.seekToPrevious() },
+                    AppleTransportButton(
                         enabled = canSkipPrevious,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FastRewind,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = if (canSkipPrevious) 0.95f else 0.32f),
-                            modifier = Modifier.size(42.dp),
-                        )
+                        onClick = { playerConnection.seekToPrevious() },
+                        size = 54.dp,
+                    ) { tint ->
+                        AppleSkipGlyph(isNext = false, color = tint, modifier = Modifier.size(34.dp))
                     }
 
-                    IconButton(
+                    AppleTransportButton(
+                        enabled = true,
                         onClick = {
                             if (playbackState == STATE_ENDED) {
                                 playerConnection.player.seekTo(0, 0)
@@ -469,27 +471,17 @@ fun AppleMusicPlayerContent(
                                 playerConnection.player.togglePlayPause()
                             }
                         },
-                        modifier = Modifier.size(72.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(56.dp),
-                        )
+                        size = 68.dp,
+                    ) { tint ->
+                        ApplePlayPauseGlyph(isPlaying = isPlaying, color = tint, modifier = Modifier.size(42.dp))
                     }
 
-                    IconButton(
-                        onClick = { playerConnection.seekToNext() },
+                    AppleTransportButton(
                         enabled = canSkipNext,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FastForward,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = if (canSkipNext) 0.95f else 0.32f),
-                            modifier = Modifier.size(42.dp),
-                        )
+                        onClick = { playerConnection.seekToNext() },
+                        size = 54.dp,
+                    ) { tint ->
+                        AppleSkipGlyph(isNext = true, color = tint, modifier = Modifier.size(34.dp))
                     }
                 }
 
@@ -548,6 +540,172 @@ fun AppleMusicPlayerContent(
             }
         }
     }
+}
+
+private fun tuneAppleMusicBackdropColor(color: Color, targetMaxLuminance: Float): Color {
+    val lum = color.luminance()
+    return if (lum > targetMaxLuminance && lum > 0.001f) {
+        val factor = (targetMaxLuminance / lum).coerceIn(0.25f, 0.85f)
+        Color(
+            red = (color.red * factor).coerceIn(0f, 1f),
+            green = (color.green * factor).coerceIn(0f, 1f),
+            blue = (color.blue * factor).coerceIn(0f, 1f),
+            alpha = 1f,
+        )
+    } else if (lum < 0.03f) {
+        Color(
+            red = (color.red + 0.06f).coerceIn(0f, 1f),
+            green = (color.green + 0.06f).coerceIn(0f, 1f),
+            blue = (color.blue + 0.08f).coerceIn(0f, 1f),
+            alpha = 1f,
+        )
+    } else {
+        color.copy(alpha = 1f)
+    }
+}
+
+@Composable
+private fun AppleTransportButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    size: androidx.compose.ui.unit.Dp,
+    content: @Composable (Color) -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.84f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "appleTransportPress",
+    )
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(if (pressed) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        content(Color.White.copy(alpha = if (enabled) 0.96f else 0.30f))
+    }
+}
+
+@Composable
+private fun ApplePlayPauseGlyph(
+    isPlaying: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        if (isPlaying) {
+            // Dua batang vertikal membulat elegan khas Apple Music iOS
+            val barWidth = size.width * 0.24f
+            val barHeight = size.height * 0.76f
+            val gap = size.width * 0.18f
+            val totalWidth = barWidth * 2 + gap
+            val startX = (size.width - totalWidth) / 2f
+            val topY = (size.height - barHeight) / 2f
+            val corner = CornerRadius(barWidth * 0.38f, barWidth * 0.38f)
+
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(startX, topY),
+                size = Size(barWidth, barHeight),
+                cornerRadius = corner,
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(startX + barWidth + gap, topY),
+                size = Size(barWidth, barHeight),
+                cornerRadius = corner,
+            )
+        } else {
+            // Segitiga Play membulat lembut khas Apple Music iOS
+            val left = size.width * 0.24f
+            val right = size.width * 0.84f
+            val top = size.height * 0.14f
+            val bottom = size.height * 0.86f
+            val midY = size.height * 0.50f
+            val path = Path().apply {
+                moveTo(left, top)
+                lineTo(right, midY)
+                lineTo(left, bottom)
+                close()
+            }
+            drawPath(path = path, color = color)
+        }
+    }
+}
+
+@Composable
+private fun AppleSkipGlyph(
+    isNext: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        // Dua panah membulat + garis tipis di ujung khas Apple Music iOS
+        val w = size.width
+        val h = size.height
+        val top = h * 0.22f
+        val bottom = h * 0.78f
+        val midY = h * 0.50f
+        val barWidth = w * 0.08f
+        val triWidth = w * 0.38f
+
+        if (isNext) {
+            drawTriangle(color, left = w * 0.12f, right = w * 0.12f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = true)
+            drawTriangle(color, left = w * 0.44f, right = w * 0.44f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = true)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.82f, top),
+                size = Size(barWidth, bottom - top),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+            )
+        } else {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.10f, top),
+                size = Size(barWidth, bottom - top),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+            )
+            drawTriangle(color, left = w * 0.18f, right = w * 0.18f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = false)
+            drawTriangle(color, left = w * 0.50f, right = w * 0.50f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = false)
+        }
+    }
+}
+
+private fun DrawScope.drawTriangle(
+    color: Color,
+    left: Float,
+    right: Float,
+    top: Float,
+    bottom: Float,
+    midY: Float,
+    pointRight: Boolean,
+) {
+    val path = Path().apply {
+        if (pointRight) {
+            moveTo(left, top)
+            lineTo(right, midY)
+            lineTo(left, bottom)
+        } else {
+            moveTo(right, top)
+            lineTo(left, midY)
+            lineTo(right, bottom)
+        }
+        close()
+    }
+    drawPath(path = path, color = color)
 }
 
 @Composable
