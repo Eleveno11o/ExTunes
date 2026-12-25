@@ -849,3 +849,81 @@ private fun IosPillSlider(
         }
     }
 }
+@Composable
+fun AppleMusicRotatingArtworkBackground(
+    thumbnailUrl: String?,
+    gradientColors: List<Color>,
+    modifier: Modifier = Modifier,
+) {
+    val highResUrl = remember(thumbnailUrl) { thumbnailUrl?.highRes() }
+    val rawC3 = gradientColors.getOrElse(2) { gradientColors.firstOrNull() ?: Color(0xFF28282E) }
+    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.22f) }
+    val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amLyricsC3")
+
+    val infiniteTransition = rememberInfiniteTransition(label = "amLyricsArtworkMesh")
+    val rotation1 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 28000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "amLyricsRot1",
+    )
+    val rotation2 by infiniteTransition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 36000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "amLyricsRot2",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(c3),
+    ) {
+        AsyncImage(
+            model = highResUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 3.2f
+                    scaleY = 3.2f
+                    rotationZ = rotation1
+                }
+                .blur(90.dp),
+        )
+        AsyncImage(
+            model = highResUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 3.6f
+                    scaleY = 3.6f
+                    rotationZ = rotation2
+                    alpha = 0.65f
+                }
+                .blur(100.dp),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.16f),
+                            Color.Black.copy(alpha = 0.24f),
+                            Color.Black.copy(alpha = 0.36f),
+                        ),
+                    ),
+                ),
+        )
+    }
+}
