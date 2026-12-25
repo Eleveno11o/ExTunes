@@ -1413,7 +1413,7 @@ fun BottomSheetPlayer(
         AppleMusicPlayerContent(
             mediaMetadata = metadata, 
             canvacurrentFormat = currentFormat,
-            sSource = artworkCanvas?.source,
+            canvasSource = artworkCanvas?.source,
             canvasPrimaryUrl = artworkCanvas?.animated,
             canvasFallbackUrl = artworkCanvas?.videoUrl,
             isPlayerExpanded = state.isExpanded,
