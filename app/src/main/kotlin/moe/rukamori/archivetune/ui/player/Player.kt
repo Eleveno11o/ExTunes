@@ -2043,23 +2043,22 @@ fun BottomSheetPlayer(
                     }
                 }
             }
-            if (playerDesignStyle != PlayerDesignStyle.APPLE_MUSIC) {
-    QueueFooter(
-        playerBottomSheetState = state,
-        navController = navController,
-        viewModel = queueViewModel,
-        peekHeight = dynamicQueuePeekHeight,
-        onExpandQueue = openQueue,
-        onShowLyrics = { isLyricsScreenVisible = true },
-        TextBackgroundColor = TextBackgroundColor,
-        textButtonColor = textButtonColor,
-        iconButtonColor = iconButtonColor,
-        onAddToPlaylistClick = { showChoosePlaylistDialog = true },
-        modifier = Modifier.align(Alignment.BottomCenter),
-    )
-}
-
-
+                        if (playerDesignStyle != PlayerDesignStyle.APPLE_MUSIC) {
+                QueueFooter(
+                    playerBottomSheetState = state,
+                    navController = navController,
+                    viewModel = queueViewModel,
+                    peekHeight = dynamicQueuePeekHeight,
+                    onExpandQueue = openQueue,
+                    onShowLyrics = { isLyricsScreenVisible = true },
+                    TextBackgroundColor = TextBackgroundColor,
+                    textButtonColor = textButtonColor,
+                    iconButtonColor = iconButtonColor,
+                    onAddToPlaylistClick = { showChoosePlaylistDialog = true },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
         mediaMetadata?.let { metadata ->
             MikoLyricsTransition(
                 visible = isLyricsScreenVisible,
