@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Authentic Apple Music iOS Player Style for ExTunes
- * Dynamic cover color mesh gradient + custom Apple Music iOS transport glyphs
+ * Dynamic cover color mesh gradient + Apple Music Lossless/Codec badge + custom iOS glyphs
  * GPL-3.0 License
  */
 
@@ -50,6 +50,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
@@ -89,6 +90,10 @@ import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.canvas.CanvasSource
 import moe.rukamori.archivetune.canvas.CanvasVideo
+import moe.rukamori.archivetune.db.entities.FormatEntity
+import moe.rukamori.archivetune.db.entities.codecLabel
+import moe.rukamori.archivetune.db.entities.formattedBitrate
+import moe.rukamori.archivetune.db.entities.formattedSampleRate
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
@@ -102,6 +107,7 @@ import kotlin.math.sin
 @Composable
 fun AppleMusicPlayerContent(
     mediaMetadata: MediaMetadata,
+    currentFormat: FormatEntity?,
     canvasSource: CanvasSource?,
     canvasPrimaryUrl: String?,
     canvasFallbackUrl: String?,
@@ -131,7 +137,6 @@ fun AppleMusicPlayerContent(
     val activeCanvasUrl = canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
     val hasAnimatedCover = activeCanvasUrl != null
 
-    // Mengambil warna sampul album yang kaya & meredupkan kecerahan berlebihan agar tetap nyaman dilihat
     val rawC1 = gradientColors.getOrElse(0) { Color(0xFF28355E) }
     val rawC2 = gradientColors.getOrElse(1) { rawC1.copy(alpha = 0.75f) }
     val rawC3 = gradientColors.getOrElse(2) { rawC2 }
@@ -210,7 +215,6 @@ fun AppleMusicPlayerContent(
                 )
             },
     ) {
-        // MODE 2 (Seperti A$AP Rocky): Full-bleed Animated Cover jika lagu punya CanvasVideo!
         if (hasAnimatedCover && canvasSource != null && !landscape) {
             Box(
                 modifier = Modifier
@@ -241,7 +245,6 @@ fun AppleMusicPlayerContent(
             }
         }
 
-        // Konten Utama
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -265,7 +268,7 @@ fun AppleMusicPlayerContent(
                     .clickable { onCollapseClick() },
             )
 
-            // MODE 1 (Seperti Playboi Carti): Sampul Album Kotak Membulat Besar
+            // Sampul Album Kotak Membulat Besar
             if (!hasAnimatedCover || landscape) {
                 Box(
                     modifier = Modifier
@@ -307,7 +310,7 @@ fun AppleMusicPlayerContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // Judul + Badge [E] + Artis + Bintang & •••
                 Row(
@@ -412,7 +415,7 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Scrubber Kapsul Tipis iOS
+                // Scrubber Kapsul Tipis iOS + Badge Codec & Detail (kbps · kHz · bit) di tengah bawahnya!
                 Column(modifier = Modifier.fillMaxWidth()) {
                     IosPillSlider(
                         progress = progress,
@@ -424,6 +427,7 @@ fun AppleMusicPlayerContent(
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
@@ -434,6 +438,12 @@ fun AppleMusicPlayerContent(
                             ),
                             color = Color.White.copy(alpha = 0.52f),
                         )
+
+                        // Badge Codec + Detail Teknis (kbps · kHz · bit) khas Apple Music iOS
+                        if (currentFormat != null) {
+                            AppleMusicAudioQualityBadge(format = currentFormat)
+                        }
+
                         Text(
                             text = if (duration > 0L) "-${makeTimeString(remainingMs)}" else "--:--",
                             style = MaterialTheme.typography.labelSmall.copy(
@@ -445,11 +455,11 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Kontrol Pemutar Khas Apple Music iOS (Ikon Kustom Rapat & Membulat Elegan)
+                // Kontrol Pemutar Khas Apple Music iOS
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                        .padding(horizontal = 18.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -542,6 +552,69 @@ fun AppleMusicPlayerContent(
     }
 }
 
+@Composable
+private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
+    val codec = remember(format) { format.codecLabel() }
+    val specsText = remember(format) {
+        val parts = buildList {
+            format.formattedBitrate()?.let { add(it) }
+            format.formattedSampleRate()?.let { add(it) }
+            val bitDepth = when {
+                codec.equals("Lossless", ignoreCase = true) && (format.sampleRate ?: 0) > 48000 -> "24-bit"
+                codec.equals("Lossless", ignoreCase = true) -> "16-bit"
+                else -> "16-bit"
+            }
+            add(bitDepth)
+        }
+        parts.joinToString(" · ")
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        // Kapsul Codec khas Apple Music (e.g. Lossless / OPUS / AAC)
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color.White.copy(alpha = 0.14f))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.82f),
+                modifier = Modifier.size(11.dp),
+            )
+            Text(
+                text = codec,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.3.sp,
+                ),
+                color = Color.White.copy(alpha = 0.85f),
+            )
+        }
+
+        // Detail kbps · kHz · bit tepat di bawah badge codec
+        if (specsText.isNotBlank()) {
+            Text(
+                text = specsText,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.2.sp,
+                ),
+                color = Color.White.copy(alpha = 0.48f),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 private fun tuneAppleMusicBackdropColor(color: Color, targetMaxLuminance: Float): Color {
     val lum = color.luminance()
     return if (lum > targetMaxLuminance && lum > 0.001f) {
@@ -607,7 +680,6 @@ private fun ApplePlayPauseGlyph(
 ) {
     Canvas(modifier = modifier) {
         if (isPlaying) {
-            // Dua batang vertikal membulat elegan khas Apple Music iOS
             val barWidth = size.width * 0.24f
             val barHeight = size.height * 0.76f
             val gap = size.width * 0.18f
@@ -629,7 +701,6 @@ private fun ApplePlayPauseGlyph(
                 cornerRadius = corner,
             )
         } else {
-            // Segitiga Play membulat lembut khas Apple Music iOS
             val left = size.width * 0.24f
             val right = size.width * 0.84f
             val top = size.height * 0.14f
@@ -653,7 +724,6 @@ private fun AppleSkipGlyph(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
-        // Dua panah membulat + garis tipis di ujung khas Apple Music iOS
         val w = size.width
         val h = size.height
         val top = h * 0.22f
