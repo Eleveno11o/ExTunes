@@ -680,13 +680,14 @@ private fun ApplePlayPauseGlyph(
 ) {
     Canvas(modifier = modifier) {
         if (isPlaying) {
-            val barWidth = size.width * 0.24f
-            val barHeight = size.height * 0.76f
-            val gap = size.width * 0.18f
+            // Dua batang vertikal tegas & agak kotak dengan sudut bulat tipis (persis contoh KWGT)
+            val barWidth = size.width * 0.27f
+            val barHeight = size.height * 0.78f
+            val gap = size.width * 0.16f
             val totalWidth = barWidth * 2 + gap
             val startX = (size.width - totalWidth) / 2f
             val topY = (size.height - barHeight) / 2f
-            val corner = CornerRadius(barWidth * 0.38f, barWidth * 0.38f)
+            val corner = CornerRadius(barWidth * 0.14f, barWidth * 0.14f)
 
             drawRoundRect(
                 color = color,
@@ -701,8 +702,8 @@ private fun ApplePlayPauseGlyph(
                 cornerRadius = corner,
             )
         } else {
-            val left = size.width * 0.24f
-            val right = size.width * 0.84f
+            val left = size.width * 0.22f
+            val right = size.width * 0.85f
             val top = size.height * 0.14f
             val bottom = size.height * 0.86f
             val midY = size.height * 0.50f
@@ -713,6 +714,14 @@ private fun ApplePlayPauseGlyph(
                 close()
             }
             drawPath(path = path, color = color)
+            drawPath(
+                path = path,
+                color = color,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = size.width * 0.06f,
+                    join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                ),
+            )
         }
     }
 }
@@ -724,32 +733,60 @@ private fun AppleSkipGlyph(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
+        // Dua segitiga rapat dengan sudut tumpul ringan & tanpa garis vertikal (persis contoh KWGT)
         val w = size.width
         val h = size.height
         val top = h * 0.22f
         val bottom = h * 0.78f
         val midY = h * 0.50f
-        val barWidth = w * 0.08f
-        val triWidth = w * 0.38f
+        val triWidth = w * 0.45f
+        val roundStroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = w * 0.055f,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+        )
 
         if (isNext) {
-            drawTriangle(color, left = w * 0.12f, right = w * 0.12f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = true)
-            drawTriangle(color, left = w * 0.44f, right = w * 0.44f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = true)
-            drawRoundRect(
+            drawRoundedTriangle(
                 color = color,
-                topLeft = Offset(w * 0.82f, top),
-                size = Size(barWidth, bottom - top),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                left = w * 0.07f,
+                right = w * 0.07f + triWidth,
+                top = top,
+                bottom = bottom,
+                midY = midY,
+                pointRight = true,
+                stroke = roundStroke,
+            )
+            drawRoundedTriangle(
+                color = color,
+                left = w * 0.48f,
+                right = w * 0.48f + triWidth,
+                top = top,
+                bottom = bottom,
+                midY = midY,
+                pointRight = true,
+                stroke = roundStroke,
             )
         } else {
-            drawRoundRect(
+            drawRoundedTriangle(
                 color = color,
-                topLeft = Offset(w * 0.10f, top),
-                size = Size(barWidth, bottom - top),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                left = w * 0.07f,
+                right = w * 0.07f + triWidth,
+                top = top,
+                bottom = bottom,
+                midY = midY,
+                pointRight = false,
+                stroke = roundStroke,
             )
-            drawTriangle(color, left = w * 0.18f, right = w * 0.18f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = false)
-            drawTriangle(color, left = w * 0.50f, right = w * 0.50f + triWidth, top = top, bottom = bottom, midY = midY, pointRight = false)
+            drawRoundedTriangle(
+                color = color,
+                left = w * 0.48f,
+                right = w * 0.48f + triWidth,
+                top = top,
+                bottom = bottom,
+                midY = midY,
+                pointRight = false,
+                stroke = roundStroke,
+            )
         }
     }
 }
