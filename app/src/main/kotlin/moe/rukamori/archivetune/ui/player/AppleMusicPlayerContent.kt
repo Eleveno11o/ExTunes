@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Unified Single-Screen Apple Music iOS Player & Synchronized Lyrics for ExTunes
- * Real spring artwork morph animation + integrated LyricsEnhanced/V2 + Lossless specs + iOS glyphs
+ * Auto-hiding bottom controls + left-aligned lyrics + spring artwork morph + Lossless specs + iOS glyphs
  * GPL-3.0 License
  */
 
@@ -18,12 +18,18 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,6 +46,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,6 +71,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +91,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -104,6 +113,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.LocalDatabase
@@ -175,6 +185,17 @@ fun AppleMusicPlayerContent(
     val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
     val lyricsRenderState by lyricsRenderViewModel.state.collectAsStateWithLifecycle()
     val backdropHazeState = rememberHazeState()
+
+    var autoControlsVisible by remember { mutableStateOf(true) }
+    var touchTick by remember { mutableIntStateOf(0) }
+    val isScrubbing = sliderPosition != null
+
+    LaunchedEffect(isLyricsVisible, isPlaying, isScrubbing, touchTick) {
+        autoControlsVisible = true
+        if (!isLyricsVisible || !isPlaying || isScrubbing) return@LaunchedEffect
+        delay(3800L)
+        autoControlsVisible = false
+    }
 
     val lyricsHelper = remember(context) {
         EntryPointAccessors
@@ -264,7 +285,6 @@ fun AppleMusicPlayerContent(
         label = "amArtworkScale",
     )
 
-    // Progres morph 1 halaman tunggal: 0f = mode sampul besar, 1f = mode lirik dengan sampul mini di pojok kiri atas
     val lyricsMorph by animateFloatAsState(
         targetValue = if (isLyricsVisible) 1f else 0f,
         animationSpec = spring(
@@ -282,7 +302,13 @@ fun AppleMusicPlayerContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(c3),
+            .background(c3)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    touchTick++
+                }
+            },
     ) {
         AppleMusicRotatingArtworkBackground(
             thumbnailUrl = mediaMetadata.thumbnailUrl,
@@ -358,7 +384,9 @@ fun AppleMusicPlayerContent(
                             sourceLabel = lyricsSourceLabel,
                             lyricsSyncOffset = lyricsSyncOffset,
                             backdropHazeState = backdropHazeState,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .offset(x = (-10).dp),
                         )
                     } else {
                         Box(
@@ -426,7 +454,6 @@ fun AppleMusicPlayerContent(
                 }
             }
         } else {
-            // 1 Halaman Tunggal Portrait: Sampul Album Mengecil Mulus ke Pojok Kiri Atas & Lirik Muncul di Tengah!
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -451,21 +478,20 @@ fun AppleMusicPlayerContent(
                         },
                 )
 
-                // Area Tengah yang Berubah Mulus antara Sampul Besar <-> Header Mini + Lirik Sinkron
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
                 ) {
-                    // 1. Panel Lirik Sinkron (muncul lembut di bawah header sampul mini)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = isLyricsVisible,
                         enter = fadeIn(tween(260, delayMillis = 80)),
                         exit = fadeOut(tween(160)),
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 66.dp),
+                            .padding(top = 66.dp)
+                            .offset(x = (-10).dp),
                     ) {
                         AppleMusicInlineLyricsPane(
                             lyricsMode = lyricsMode,
@@ -478,7 +504,6 @@ fun AppleMusicPlayerContent(
                         )
                     }
 
-                    // 2. Judul + Artis + Tombol ••• di samping sampul mini saat mode Lirik aktif
                     androidx.compose.animation.AnimatedVisibility(
                         visible = isLyricsVisible,
                         enter = fadeIn(tween(260, delayMillis = 90)),
@@ -533,7 +558,6 @@ fun AppleMusicPlayerContent(
                         }
                     }
 
-                    // 3. Sampul Album Fisik yang Menyusut dari Besar (tengah) menjadi Mini 54.dp (pojok kiri atas)!
                     if (!hasAnimatedCover || isLyricsVisible) {
                         Box(
                             modifier = Modifier
@@ -587,7 +611,6 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Judul + Artis + Bintang + ••• (muncul di bawah sampul saat mode Sampul Besar)
                 AnimatedVisibility(
                     visible = !isLyricsVisible,
                     enter = fadeIn(tween(240)),
@@ -605,28 +628,45 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Kontrol Bawah Diam Stabil di Tempatnya (tidak pernah berpindah halaman!)
-                AppleMusicBottomControls(
-                    currentFormat = currentFormat,
-                    showAudioBadge = !isLyricsVisible,
-                    playbackState = playbackState,
-                    isPlaying = isPlaying,
-                    isLyricsVisible = isLyricsVisible,
-                    canSkipPrevious = canSkipPrevious,
-                    canSkipNext = canSkipNext,
-                    activePosition = activePosition,
-                    duration = duration,
-                    safeDuration = safeDuration,
-                    progress = progress,
-                    remainingMs = remainingMs,
-                    volumeFraction = volumeFraction,
-                    onVolumeChange = onVolumeChange,
-                    onQueueClick = onQueueClick,
-                    onLyricsClick = onLyricsClick,
-                    onSliderValueChange = onSliderValueChange,
-                    onSliderValueChangeFinished = onSliderValueChangeFinished,
-                    playerConnection = playerConnection,
-                )
+                AnimatedVisibility(
+                    visible = !isLyricsVisible || autoControlsVisible,
+                    enter = expandVertically(
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 240f),
+                        expandFrom = Alignment.Top,
+                    ) + slideInVertically(
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 240f),
+                        initialOffsetY = { it / 3 },
+                    ) + fadeIn(tween(240)),
+                    exit = shrinkVertically(
+                        animationSpec = spring(dampingRatio = 0.90f, stiffness = 240f),
+                        shrinkTowards = Alignment.Top,
+                    ) + slideOutVertically(
+                        animationSpec = spring(dampingRatio = 0.90f, stiffness = 240f),
+                        targetOffsetY = { it / 3 },
+                    ) + fadeOut(tween(200)),
+                ) {
+                    AppleMusicBottomControls(
+                        currentFormat = currentFormat,
+                        showAudioBadge = !isLyricsVisible,
+                        playbackState = playbackState,
+                        isPlaying = isPlaying,
+                        isLyricsVisible = isLyricsVisible,
+                        canSkipPrevious = canSkipPrevious,
+                        canSkipNext = canSkipNext,
+                        activePosition = activePosition,
+                        duration = duration,
+                        safeDuration = safeDuration,
+                        progress = progress,
+                        remainingMs = remainingMs,
+                        volumeFraction = volumeFraction,
+                        onVolumeChange = onVolumeChange,
+                        onQueueClick = onQueueClick,
+                        onLyricsClick = onLyricsClick,
+                        onSliderValueChange = onSliderValueChange,
+                        onSliderValueChangeFinished = onSliderValueChangeFinished,
+                        playerConnection = playerConnection,
+                    )
+                }
             }
         }
     }
