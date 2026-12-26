@@ -2153,8 +2153,8 @@ private fun MikoLyricsTransition(
         targetValue = if (visible) 1f else 0f,
         animationSpec =
             spring(
-                dampingRatio = 0.82f,
-                stiffness = Spring.StiffnessMediumLow,
+                dampingRatio = 0.85f,
+                stiffness = 280f,
             ),
         label = "mikoLyricsTransition",
     )
@@ -2162,28 +2162,28 @@ private fun MikoLyricsTransition(
     val boundedProgress = progress.coerceIn(0f, 1f)
 
     if (visible || boundedProgress > 0.001f) {
-        val scaleX = 1.18f - (0.18f * boundedProgress)
-        val scaleY = 1.18f - (0.18f * boundedProgress)
+        val scaleX = 0.78f + (0.22f * boundedProgress)
+        val scaleY = 0.78f + (0.22f * boundedProgress)
         val alpha = (0.2f + (0.8f * boundedProgress)).coerceIn(0f, 1f)
-        val cornerRadius = 24.dp * (1f - boundedProgress)
+        val cornerRadius = 28.dp * (1f - boundedProgress)
 
         Box(
             modifier =
                 modifier
                     .fillMaxSize()
                     .graphicsLayer { this.alpha = boundedProgress }
-                    .background(Color.Black.copy(alpha = 0.24f * boundedProgress)),
+                    .background(Color.Black.copy(alpha = 0.28f * boundedProgress)),
         ) {
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            transformOrigin = TransformOrigin(0.22f, 0.12f)
+                            transformOrigin = TransformOrigin(0.18f, 0.10f)
                             this.scaleX = scaleX
                             this.scaleY = scaleY
                             this.alpha = alpha
-                            translationY = size.height * 0.10f * (1f - boundedProgress)
+                            translationY = size.height * 0.08f * (1f - boundedProgress)
                         }.clip(RoundedCornerShape(cornerRadius))
                         .background(MaterialTheme.colorScheme.surface),
             ) {
