@@ -432,7 +432,7 @@ fun AppleMusicPlayerContent(
                     )
                     AppleMusicBottomControls(
                         currentFormat = currentFormat,
-                        showAudioBadge = !isLyricsVisible,
+                        showAudioBadge = true,
                         playbackState = playbackState,
                         isPlaying = isPlaying,
                         isLyricsVisible = isLyricsVisible,
@@ -647,7 +647,7 @@ fun AppleMusicPlayerContent(
                 ) {
                     AppleMusicBottomControls(
                         currentFormat = currentFormat,
-                        showAudioBadge = !isLyricsVisible,
+                        showAudioBadge = true,
                         playbackState = playbackState,
                         isPlaying = isPlaying,
                         isLyricsVisible = isLyricsVisible,
