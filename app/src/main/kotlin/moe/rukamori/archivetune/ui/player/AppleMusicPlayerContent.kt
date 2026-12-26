@@ -676,7 +676,7 @@ private fun AppleTransportButton(
 }
 
 @Composable
-private fun ApplePlayPauseGlyph(
+internal fun ApplePlayPauseGlyph(
     isPlaying: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
@@ -729,7 +729,7 @@ private fun ApplePlayPauseGlyph(
 }
 
 @Composable
-private fun AppleSkipGlyph(
+internal fun AppleSkipGlyph(
     isNext: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
