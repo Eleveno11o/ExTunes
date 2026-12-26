@@ -459,7 +459,7 @@ fun AppleMusicPlayerContent(
                         .padding(vertical = 8.dp),
                 ) {
                     // 1. Panel Lirik Sinkron (muncul lembut di bawah header sampul mini)
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = isLyricsVisible,
                         enter = fadeIn(tween(260, delayMillis = 80)),
                         exit = fadeOut(tween(160)),
@@ -479,7 +479,7 @@ fun AppleMusicPlayerContent(
                     }
 
                     // 2. Judul + Artis + Tombol ••• di samping sampul mini saat mode Lirik aktif
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = isLyricsVisible,
                         enter = fadeIn(tween(260, delayMillis = 90)),
                         exit = fadeOut(tween(140)),
