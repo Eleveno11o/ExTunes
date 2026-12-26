@@ -1040,76 +1040,7 @@ private fun AppleMusicLyricsPane(
                 ),
         textColor = foregroundColor,
     )
-}
-
-
-                color = foregroundColor,
-            )
-        }
-
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 26.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppleMusicTransportButton(
-                iconRes = R.drawable.skip_previous,
-                contentDescription = stringResource(R.string.widget_previous),
-                iconSize = 44.dp,
-                touchSize = 68.dp,
-                foregroundColor = foregroundColor,
-                onClick = onPreviousClick,
-            )
-            AppleMusicPressableIcon(
-                touchSize = 74.dp,
-                foregroundColor = foregroundColor,
-                onClick = onPlayPauseClick,
-            ) {
-                AnimatedContent(
-                    targetState = playPauseState,
-                    transitionSpec = {
-                        (
-                            fadeIn(tween(160)) +
-                                scaleIn(
-                                    initialScale = 0.6f,
-                                    animationSpec =
-                                        spring(
-                                            dampingRatio = 0.6f,
-                                            stiffness = Spring.StiffnessMedium,
-                                        ),
-                                )
-                        ) togetherWith fadeOut(tween(120))
-                    },
-                    contentAlignment = Alignment.Center,
-                    label = "lyrics-play-pause",
-                ) { state ->
-                    when (state) {
-                        PlayPauseVisualState.Loading -> {
-                            CircularWavyProgressIndicator(
-                                modifier = Modifier.size(42.dp),
-                                color = foregroundColor,
-                            )
-                        }
-
-                        PlayPauseVisualState.Playing,
-                        PlayPauseVisualState.Paused,
-                        -> {
-                            val playing = state == PlayPauseVisualState.Playing
-                            Icon(
-                                painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
-                                contentDescription =
-                                    if (playing) {
-                                        stringResource(R.string.widget_pause)
-                                    } else {
-                                        stringResource(R.string.play)
-                                    },
-                                tint = foregroundColor,
-                                modifier = Modifier.size(54.dp),
-                            )
-                        }
+}           
 @Composable
 private fun AppleMusicControls(
     positionProvider: () -> Long,
