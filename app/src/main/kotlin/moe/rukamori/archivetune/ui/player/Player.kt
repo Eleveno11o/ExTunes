@@ -1448,7 +1448,6 @@ fun BottomSheetPlayer(
     if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
         appleMusicContent(true)
     } else if (playerDesignStyle == PlayerDesignStyle.V5) {
-               else if (playerDesignStyle == PlayerDesignStyle.V5) {
                     val littleBackground = MaterialTheme.colorScheme.primaryContainer
                     val littleTextColor = MaterialTheme.colorScheme.onPrimaryContainer
                     val displayPositionMs = sliderPosition ?: position
