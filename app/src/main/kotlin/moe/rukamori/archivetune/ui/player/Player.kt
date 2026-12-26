@@ -1408,15 +1408,18 @@ fun BottomSheetPlayer(
                     )
                 }
             }
-                        val appleMusicContent: @Composable (Boolean) -> Unit = { landscape ->
+                   val appleMusicContent: @Composable (Boolean) -> Unit = { landscape ->
     enrichedMetadata?.let { metadata ->
         AppleMusicPlayerContent(
-            mediaMetadata = metadata, 
+            mediaMetadata = metadata,
             currentFormat = currentFormat,
             canvasSource = artworkCanvas?.source,
             canvasPrimaryUrl = artworkCanvas?.animated,
             canvasFallbackUrl = artworkCanvas?.videoUrl,
             isPlayerExpanded = state.isExpanded,
+            isLyricsVisible = isLyricsScreenVisible,
+            lyricsSyncOffset = lyricsSyncOffset,
+            onLyricsSyncOffsetChange = { lyricsSyncOffsetViewModel.setOffset(metadata.id, it) },
             playbackState = playbackState,
             isPlaying = isPlaying,
             canSkipPrevious = canSkipPrevious,
@@ -1427,10 +1430,10 @@ fun BottomSheetPlayer(
             gradientColors = gradientColors,
             currentSongLiked = currentSongLiked,
             volumeFraction = deviceMusicVolumeController.volumeFraction,
-            onVolumeChange = onPlayerVolumeChange,
+            onVolumeChange = { deviceMusicVolumeController.setVolumeFraction(it) },
             onCollapseClick = { state.collapseSoft() },
             onQueueClick = openQueue,
-            onLyricsClick = { isLyricsScreenVisible = true },
+            onLyricsClick = { isLyricsScreenVisible = !isLyricsScreenVisible },
             onSliderValueChange = onSliderValueChange,
             onSliderValueChangeFinished = onSliderValueChangeFinished,
             onMenuClick = { showPlayerMenu(metadata) },
@@ -1443,7 +1446,7 @@ fun BottomSheetPlayer(
         )
     }
 }
-
+     
             if (isLandscape) {
     if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
         appleMusicContent(true)
@@ -2062,9 +2065,13 @@ fun BottomSheetPlayer(
                 )
             }
         }
+
+        BackHandler(enabled = isLyricsScreenVisible && playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
+    isLyricsScreenVisible = false
+        }
         mediaMetadata?.let { metadata ->
             MikoLyricsTransition(
-                visible = isLyricsScreenVisible,
+                visible = isLyricsScreenVisible && playerDesignStyle != PlayerDesignStyle.APPLE_MUSIC,
                 backHandlerEnabled = isLyricsScreenVisible && state.isExpandedOrExpanding,
                 mediaMetadata = metadata,
                 navController = navController,
