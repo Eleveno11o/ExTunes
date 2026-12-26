@@ -690,7 +690,7 @@ fun LyricsScreen(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 40.dp),
+                                .padding(horizontal = 28.dp),
                     )
                 }
             }
@@ -1163,6 +1163,135 @@ private fun AppleMusicControls(
                                 color = foregroundColor,
                             )
                         }
+@Composable
+private fun AppleMusicControls(
+    positionProvider: () -> Long,
+    durationProvider: () -> Long,
+    sliderPosition: Long?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    volume: Float,
+    onPositionChange: (Long) -> Unit,
+    onPositionChangeFinished: () -> Unit,
+    onVolumeChange: (Float) -> Unit,
+    onPreviousClick: () -> Unit,
+    onPlayPauseClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onQueueClick: (() -> Unit)?,
+    foregroundColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val position = positionProvider()
+    val duration = durationProvider()
+    val hasDuration = duration != C.TIME_UNSET && duration > 0L
+    val safeDuration = if (hasDuration) duration else 1L
+    val currentPosition = (sliderPosition ?: position).coerceIn(0L, safeDuration)
+    val remainingPosition = (safeDuration - currentPosition).coerceAtLeast(0L)
+    val timeLabelAlpha by animateFloatAsState(
+        targetValue = if (sliderPosition != null) SCRUBBING_TIME_LABEL_ALPHA else IDLE_TIME_LABEL_ALPHA,
+        animationSpec = tween(200),
+        label = "lyrics-time-label-alpha",
+    )
+    val playPauseState =
+        when {
+            isLoading -> PlayPauseVisualState.Loading
+            isPlaying -> PlayPauseVisualState.Playing
+            else -> PlayPauseVisualState.Paused
+        }
+
+    Column(
+        modifier = modifier.padding(bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // 1. Bar Menit (identik lebar & jaraknya dengan pemutar utama)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppleMusicSlider(
+                value = currentPosition.toFloat(),
+                valueRange = 0f..safeDuration.toFloat(),
+                activeColor = foregroundColor.copy(alpha = 0.85f),
+                inactiveColor = foregroundColor.copy(alpha = 0.22f),
+                onValueChange = { onPositionChange(it.toLong()) },
+                onValueChangeFinished = onPositionChangeFinished,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = timeLabelAlpha },
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = makeTimeString(currentPosition),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = foregroundColor.copy(alpha = 0.62f),
+                )
+                Text(
+                    text = if (hasDuration) "-${makeTimeString(remainingPosition)}" else "--:--",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = foregroundColor.copy(alpha = 0.62f),
+                )
+            }
+        }
+
+        // 2. Tombol Previous / Play-Pause / Next (posisi & ukuran identik 100% dengan pemutar utama!)
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppleMusicPressableIcon(
+                touchSize = 54.dp,
+                foregroundColor = foregroundColor,
+                onClick = onPreviousClick,
+            ) {
+                AppleSkipGlyph(
+                    isNext = false,
+                    color = foregroundColor.copy(alpha = 0.96f),
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+
+            AppleMusicPressableIcon(
+                touchSize = 68.dp,
+                foregroundColor = foregroundColor,
+                onClick = onPlayPauseClick,
+            ) {
+                AnimatedContent(
+                    targetState = playPauseState,
+                    transitionSpec = {
+                        (
+                            fadeIn(tween(160)) +
+                                scaleIn(
+                                    initialScale = 0.7f,
+                                    animationSpec =
+                                        spring(
+                                            dampingRatio = 0.65f,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                )
+                        ) togetherWith fadeOut(tween(120))
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "lyrics-play-pause",
+                ) { state ->
+                    when (state) {
+                        PlayPauseVisualState.Loading -> {
+                            CircularWavyProgressIndicator(
+                                modifier = Modifier.size(38.dp),
+                                color = foregroundColor,
+                            )
+                        }
 
                         PlayPauseVisualState.Playing,
                         PlayPauseVisualState.Paused,
@@ -1190,61 +1319,70 @@ private fun AppleMusicControls(
             }
         }
 
+        // 3. Bar Volume (panjang & jarak ikon speaker identik 100% dengan pemutar utama!)
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.volume_off),
                 contentDescription = stringResource(R.string.minimum_volume),
-                tint = foregroundColor.copy(alpha = 0.66f),
+                tint = foregroundColor.copy(alpha = 0.62f),
                 modifier = Modifier.size(16.dp),
             )
             AppleMusicSlider(
                 value = volume.coerceIn(0f, 1f),
                 valueRange = 0f..1f,
-                activeColor = foregroundColor.copy(alpha = 0.88f),
-                inactiveColor = foregroundColor.copy(alpha = 0.24f),
+                activeColor = foregroundColor.copy(alpha = 0.85f),
+                inactiveColor = foregroundColor.copy(alpha = 0.22f),
                 onValueChange = onVolumeChange,
                 onValueChangeFinished = {},
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 12.dp),
+                modifier = Modifier.weight(1f),
             )
             Icon(
                 painter = painterResource(R.drawable.volume_up),
                 contentDescription = stringResource(R.string.maximum_volume),
-                tint = foregroundColor.copy(alpha = 0.66f),
+                tint = foregroundColor.copy(alpha = 0.62f),
                 modifier = Modifier.size(16.dp),
             )
         }
 
-        // Posisi Ikon Lirik & Antrean sejajar persis (SpaceEvenly) dengan layar pemutar utama
+        // 4. Opsi Lirik & Antrean (posisi SpaceEvenly & ukuran identik 100% dengan pemutar utama!)
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp),
+                    .padding(top = 2.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppleMusicLyricsToggle(
-                foregroundColor = foregroundColor,
-                onClick = onLyricsClick,
-            )
+            androidx.compose.material3.IconButton(onClick = onLyricsClick) {
+                Box(
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(foregroundColor.copy(alpha = 0.20f))
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.lyrics),
+                        contentDescription = stringResource(R.string.lyrics),
+                        tint = foregroundColor,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+            }
             if (onQueueClick != null) {
-                AppleMusicTransportButton(
-                    iconRes = R.drawable.queue_music,
-                    contentDescription = stringResource(R.string.queue),
-                    iconSize = 23.dp,
-                    touchSize = 48.dp,
-                    foregroundColor = foregroundColor.copy(alpha = 0.68f),
-                    onClick = onQueueClick,
-                )
+                androidx.compose.material3.IconButton(onClick = onQueueClick) {
+                    Icon(
+                        painter = painterResource(R.drawable.queue_music),
+                        contentDescription = stringResource(R.string.queue),
+                        tint = foregroundColor.copy(alpha = 0.68f),
+                        modifier = Modifier.size(23.dp),
+                    )
+                }
             }
         }
     }
