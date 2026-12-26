@@ -1,11 +1,12 @@
 /*
  * ArchiveTune (2026) — Unified Single-Screen Apple Music iOS Player & Synchronized Lyrics for ExTunes
- * True vertical animated cover + seamless DstIn edge feathering + balanced left/right lyrics alignment
+ * Real CanvasArtworkPlayer animated cover + DstIn edge feathering + auto-hiding controls + iOS glyphs
  * GPL-3.0 License
  */
 
 package moe.rukamori.archivetune.ui.player
 
+import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -108,6 +109,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player.STATE_ENDED
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import dagger.hilt.android.EntryPointAccessors
@@ -121,7 +124,6 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.LocalDatabase
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.canvas.CanvasSource
-import moe.rukamori.archivetune.canvas.CanvasVideo
 import moe.rukamori.archivetune.constants.LyricsMode
 import moe.rukamori.archivetune.constants.LyricsModeKey
 import moe.rukamori.archivetune.db.entities.FormatEntity
@@ -146,6 +148,7 @@ import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.viewmodels.LyricsRenderScreenState
 import moe.rukamori.archivetune.viewmodels.LyricsRenderViewModel
 
+@OptIn(UnstableApi::class)
 @Suppress("UNUSED_PARAMETER")
 @Composable
 fun AppleMusicPlayerContent(
@@ -268,12 +271,17 @@ fun AppleMusicPlayerContent(
             }
         }
 
-    val hasAnimatedCover = canvasSource != null && listOf(
-        canvasPrimaryUrl,
-        canvasFallbackUrl,
-        canvasVerticalUrl,
-        canvasVideoVerticalUrl,
-    ).any { !it.isNullOrBlank() }
+    val resolvedPrimaryUrl = if (!landscape) {
+        canvasVerticalUrl?.takeIf { it.isNotBlank() } ?: canvasPrimaryUrl?.takeIf { it.isNotBlank() }
+    } else {
+        canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasVerticalUrl?.takeIf { it.isNotBlank() }
+    }
+    val resolvedFallbackUrl = if (!landscape) {
+        canvasVideoVerticalUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
+    } else {
+        canvasFallbackUrl?.takeIf { it.isNotBlank() } ?: canvasVideoVerticalUrl?.takeIf { it.isNotBlank() }
+    }
+    val hasAnimatedCover = !resolvedPrimaryUrl.isNullOrBlank() || !resolvedFallbackUrl.isNullOrBlank()
 
     val highResUrl = remember(mediaMetadata.thumbnailUrl) { mediaMetadata.thumbnailUrl?.highRes() }
 
@@ -323,7 +331,7 @@ fun AppleMusicPlayerContent(
                 .hazeSource(backdropHazeState),
         )
 
-        // Animated Cover layar penuh dengan DstIn alpha feathering (0% garis sambungan!)
+        // Animated Cover asli menggunakan CanvasArtworkPlayer + DstIn edge feathering!
         if (hasAnimatedCover && !landscape) {
             Box(
                 modifier = Modifier
@@ -352,13 +360,13 @@ fun AppleMusicPlayerContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                CanvasVideo(
-                    source = canvasSource!!,
-                    animated = canvasPrimaryUrl ?: canvasVerticalUrl,
-                    animatedVertical = canvasVerticalUrl ?: canvasPrimaryUrl,
-                    videoUrl = canvasFallbackUrl ?: canvasVideoVerticalUrl,
-                    videoUrlVertical = canvasVideoVerticalUrl ?: canvasFallbackUrl,
-                    static = highResUrl,
+                CanvasArtworkPlayer(
+                    source = canvasSource,
+                    primaryUrl = resolvedPrimaryUrl,
+                    fallbackUrl = resolvedFallbackUrl,
+                    isPlaying = isPlaying && isPlayerExpanded && !isLyricsVisible,
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -417,13 +425,13 @@ fun AppleMusicPlayerContent(
                                 modifier = Modifier.fillMaxSize(),
                             )
                             if (hasAnimatedCover) {
-                                CanvasVideo(
-                                    source = canvasSource!!,
-                                    animated = canvasPrimaryUrl ?: canvasVerticalUrl,
-                                    animatedVertical = canvasVerticalUrl ?: canvasPrimaryUrl,
-                                    videoUrl = canvasFallbackUrl ?: canvasVideoVerticalUrl,
-                                    videoUrlVertical = canvasVideoVerticalUrl ?: canvasFallbackUrl,
-                                    static = highResUrl,
+                                CanvasArtworkPlayer(
+                                    source = canvasSource,
+                                    primaryUrl = resolvedPrimaryUrl,
+                                    fallbackUrl = resolvedFallbackUrl,
+                                    isPlaying = isPlaying && isPlayerExpanded,
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
                             }
                         }
@@ -498,7 +506,6 @@ fun AppleMusicPlayerContent(
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
                 ) {
-                    // Panel lirik rata kiri-kanan seimbang (sejajar sampul mini di kiri dan tombol ••• di kanan)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = isLyricsVisible,
                         enter = fadeIn(tween(260, delayMillis = 80)),
