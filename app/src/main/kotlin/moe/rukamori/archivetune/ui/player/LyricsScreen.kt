@@ -692,7 +692,7 @@ fun LyricsScreen(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 40.dp),
+                                .padding(horizontal = 28.dp),
                     )
                 }
             }
@@ -714,6 +714,16 @@ private fun LyricsScreenBackground(
     playerCustomBrightness: Float,
     modifier: Modifier = Modifier,
 ) {
+       val playerDesignStyle by rememberEnumPreference(PlayerDesignStyleKey, PlayerDesignStyle.V4)
+if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC && style != LyricsBackgroundStyle.FOLLOW_THEME) {
+    AppleMusicRotatingArtworkBackground(
+        thumbnailUrl = mediaMetadata.thumbnailUrl,
+        gradientColors = gradientColors,
+        modifier = modifier.fillMaxSize(),
+    )
+    return
+}
+
     Box(
         modifier =
             modifier
@@ -1034,73 +1044,7 @@ private fun AppleMusicLyricsPane(
     )
 }
 
-@Composable
-private fun AppleMusicControls(
-    positionProvider: () -> Long,
-    durationProvider: () -> Long,
-    sliderPosition: Long?,
-    isPlaying: Boolean,
-    isLoading: Boolean,
-    volume: Float,
-    onPositionChange: (Long) -> Unit,
-    onPositionChangeFinished: () -> Unit,
-    onVolumeChange: (Float) -> Unit,
-    onPreviousClick: () -> Unit,
-    onPlayPauseClick: () -> Unit,
-    onNextClick: () -> Unit,
-    onLyricsClick: () -> Unit,
-    onQueueClick: (() -> Unit)?,
-    foregroundColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val position = positionProvider()
-    val duration = durationProvider()
-    val hasDuration = duration != C.TIME_UNSET && duration > 0L
-    val safeDuration = if (hasDuration) duration else 1L
-    val currentPosition = (sliderPosition ?: position).coerceIn(0L, safeDuration)
-    val remainingPosition = (safeDuration - currentPosition).coerceAtLeast(0L)
-    val timeLabelAlpha by animateFloatAsState(
-        targetValue = if (sliderPosition != null) SCRUBBING_TIME_LABEL_ALPHA else IDLE_TIME_LABEL_ALPHA,
-        animationSpec = tween(200),
-        label = "lyrics-time-label-alpha",
-    )
-    val playPauseState =
-        when {
-            isLoading -> PlayPauseVisualState.Loading
-            isPlaying -> PlayPauseVisualState.Playing
-            else -> PlayPauseVisualState.Paused
-        }
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        AppleMusicSlider(
-            value = currentPosition.toFloat(),
-            valueRange = 0f..safeDuration.toFloat(),
-            activeColor = foregroundColor.copy(alpha = 0.94f),
-            inactiveColor = foregroundColor.copy(alpha = 0.28f),
-            onValueChange = { onPositionChange(it.toLong()) },
-            onValueChangeFinished = onPositionChangeFinished,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .graphicsLayer { alpha = timeLabelAlpha },
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = makeTimeString(currentPosition),
-                style = MaterialTheme.typography.labelMedium,
-                color = foregroundColor,
-            )
-            Text(
-                text = if (hasDuration) "-${makeTimeString(remainingPosition)}" else "",
-                style = MaterialTheme.typography.labelMedium,
                 color = foregroundColor,
             )
         }
@@ -1168,49 +1112,185 @@ private fun AppleMusicControls(
                                 modifier = Modifier.size(54.dp),
                             )
                         }
-                    }
-                }
-            }
-            AppleMusicTransportButton(
-                iconRes = R.drawable.skip_next,
-                contentDescription = stringResource(R.string.next),
-                iconSize = 44.dp,
-                touchSize = 68.dp,
-                foregroundColor = foregroundColor,
-                onClick = onNextClick,
+@Composable
+private fun AppleMusicControls(
+    positionProvider: () -> Long,
+    durationProvider: () -> Long,
+    sliderPosition: Long?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    volume: Float,
+    onPositionChange: (Long) -> Unit,
+    onPositionChangeFinished: () -> Unit,
+    onVolumeChange: (Float) -> Unit,
+    onPreviousClick: () -> Unit,
+    onPlayPauseClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onQueueClick: (() -> Unit)?,
+    foregroundColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val position = positionProvider()
+    val duration = durationProvider()
+    val hasDuration = duration != C.TIME_UNSET && duration > 0L
+    val safeDuration = if (hasDuration) duration else 1L
+    val currentPosition = (sliderPosition ?: position).coerceIn(0L, safeDuration)
+    val remainingPosition = (safeDuration - currentPosition).coerceAtLeast(0L)
+    val timeLabelAlpha by animateFloatAsState(
+        targetValue = if (sliderPosition != null) SCRUBBING_TIME_LABEL_ALPHA else IDLE_TIME_LABEL_ALPHA,
+        animationSpec = tween(200),
+        label = "lyrics-time-label-alpha",
+    )
+    val playPauseState =
+        when {
+            isLoading -> PlayPauseVisualState.Loading
+            isPlaying -> PlayPauseVisualState.Playing
+            else -> PlayPauseVisualState.Paused
+        }
+
+    Column(
+        modifier = modifier.padding(bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppleMusicSlider(
+                value = currentPosition.toFloat(),
+                valueRange = 0f..safeDuration.toFloat(),
+                activeColor = foregroundColor.copy(alpha = 0.85f),
+                inactiveColor = foregroundColor.copy(alpha = 0.22f),
+                onValueChange = { onPositionChange(it.toLong()) },
+                onValueChangeFinished = onPositionChangeFinished,
+                modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = timeLabelAlpha },
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = makeTimeString(currentPosition),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = foregroundColor.copy(alpha = 0.62f),
+                )
+                Text(
+                    text = if (hasDuration) "-${makeTimeString(remainingPosition)}" else "--:--",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = foregroundColor.copy(alpha = 0.62f),
+                )
+            }
         }
 
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 26.dp),
+                    .padding(horizontal = 20.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppleMusicPressableIcon(
+                touchSize = 54.dp,
+                foregroundColor = foregroundColor,
+                onClick = onPreviousClick,
+            ) {
+                AppleSkipGlyph(
+                    isNext = false,
+                    color = foregroundColor.copy(alpha = 0.96f),
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+
+            AppleMusicPressableIcon(
+                touchSize = 68.dp,
+                foregroundColor = foregroundColor,
+                onClick = onPlayPauseClick,
+            ) {
+                AnimatedContent(
+                    targetState = playPauseState,
+                    transitionSpec = {
+                        (
+                            fadeIn(tween(160)) +
+                                scaleIn(
+                                    initialScale = 0.7f,
+                                    animationSpec =
+                                        spring(
+                                            dampingRatio = 0.65f,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                )
+                        ) togetherWith fadeOut(tween(120))
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "lyrics-play-pause",
+                ) { state ->
+                    when (state) {
+                        PlayPauseVisualState.Loading -> {
+                            CircularWavyProgressIndicator(
+                                modifier = Modifier.size(38.dp),
+                                color = foregroundColor,
+                            )
+                        }
+
+                        PlayPauseVisualState.Playing,
+                        PlayPauseVisualState.Paused,
+                        -> {
+                            ApplePlayPauseGlyph(
+                                isPlaying = state == PlayPauseVisualState.Playing,
+                                color = foregroundColor.copy(alpha = 0.96f),
+                                modifier = Modifier.size(42.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            AppleMusicPressableIcon(
+                touchSize = 54.dp,
+                foregroundColor = foregroundColor,
+                onClick = onNextClick,
+            ) {
+                AppleSkipGlyph(
+                    isNext = true,
+                    color = foregroundColor.copy(alpha = 0.96f),
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.volume_off),
                 contentDescription = stringResource(R.string.minimum_volume),
-                tint = foregroundColor.copy(alpha = 0.66f),
-                modifier = Modifier.size(17.dp),
+                tint = foregroundColor.copy(alpha = 0.62f),
+                modifier = Modifier.size(16.dp),
             )
             AppleMusicSlider(
                 value = volume.coerceIn(0f, 1f),
                 valueRange = 0f..1f,
-                activeColor = foregroundColor.copy(alpha = 0.88f),
-                inactiveColor = foregroundColor.copy(alpha = 0.24f),
+                activeColor = foregroundColor.copy(alpha = 0.85f),
+                inactiveColor = foregroundColor.copy(alpha = 0.22f),
                 onValueChange = onVolumeChange,
                 onValueChangeFinished = {},
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 16.dp),
+                modifier = Modifier.weight(1f),
             )
             Icon(
                 painter = painterResource(R.drawable.volume_up),
                 contentDescription = stringResource(R.string.maximum_volume),
-                tint = foregroundColor.copy(alpha = 0.66f),
-                modifier = Modifier.size(19.dp),
+                tint = foregroundColor.copy(alpha = 0.62f),
+                modifier = Modifier.size(16.dp),
             )
         }
 
@@ -1218,8 +1298,8 @@ private fun AppleMusicControls(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(top = 2.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppleMusicLyricsToggle(
@@ -1230,9 +1310,9 @@ private fun AppleMusicControls(
                 AppleMusicTransportButton(
                     iconRes = R.drawable.queue_music,
                     contentDescription = stringResource(R.string.queue),
-                    iconSize = 24.dp,
+                    iconSize = 23.dp,
                     touchSize = 48.dp,
-                    foregroundColor = foregroundColor.copy(alpha = 0.72f),
+                    foregroundColor = foregroundColor.copy(alpha = 0.68f),
                     onClick = onQueueClick,
                 )
             }
@@ -1422,6 +1502,7 @@ private fun AppleMusicSlider(
 
 @Composable
 private fun LyricsContent(
+    
     lyricsMode: LyricsMode,
     lyricsState: LyricsRenderScreenState,
     sliderPositionProvider: () -> Long?,
