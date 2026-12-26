@@ -2160,10 +2160,10 @@ private fun MikoLyricsTransition(
     val boundedProgress = progress.coerceIn(0f, 1f)
 
     if (visible || boundedProgress > 0.001f) {
-        val scaleX = 0.92f + (0.08f * boundedProgress)
-        val scaleY = 0.78f + (0.22f * boundedProgress)
+        val scaleX = 1.18f - (0.18f * boundedProgress)
+        val scaleY = 1.18f - (0.18f * boundedProgress)
         val alpha = (0.2f + (0.8f * boundedProgress)).coerceIn(0f, 1f)
-        val cornerRadius = 32.dp * (1f - boundedProgress)
+        val cornerRadius = 24.dp * (1f - boundedProgress)
 
         Box(
             modifier =
@@ -2177,11 +2177,11 @@ private fun MikoLyricsTransition(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            transformOrigin = TransformOrigin(0.5f, 1f)
+                            transformOrigin = TransformOrigin(0.22f, 0.12f)
                             this.scaleX = scaleX
                             this.scaleY = scaleY
                             this.alpha = alpha
-                            translationY = size.height * 0.16f * (1f - boundedProgress)
+                            translationY = size.height * 0.10f * (1f - boundedProgress)
                         }.clip(RoundedCornerShape(cornerRadius))
                         .background(MaterialTheme.colorScheme.surface),
             ) {
