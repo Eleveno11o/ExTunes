@@ -523,7 +523,7 @@ fun LyricsScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 28.dp),
             )
 
             if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
@@ -1112,24 +1112,29 @@ private fun AppleMusicControls(
             )
         }
 
+        // Ikon Kontrol Apple Music KWGT (persis sama dengan layar pemutar utama)
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 26.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppleMusicTransportButton(
-                iconRes = R.drawable.skip_previous,
-                contentDescription = stringResource(R.string.widget_previous),
-                iconSize = 44.dp,
-                touchSize = 68.dp,
+            AppleMusicPressableIcon(
+                touchSize = 54.dp,
                 foregroundColor = foregroundColor,
                 onClick = onPreviousClick,
-            )
+            ) {
+                AppleSkipGlyph(
+                    isNext = false,
+                    color = foregroundColor.copy(alpha = 0.96f),
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+
             AppleMusicPressableIcon(
-                touchSize = 74.dp,
+                touchSize = 68.dp,
                 foregroundColor = foregroundColor,
                 onClick = onPlayPauseClick,
             ) {
@@ -1139,10 +1144,10 @@ private fun AppleMusicControls(
                         (
                             fadeIn(tween(160)) +
                                 scaleIn(
-                                    initialScale = 0.6f,
+                                    initialScale = 0.7f,
                                     animationSpec =
                                         spring(
-                                            dampingRatio = 0.6f,
+                                            dampingRatio = 0.65f,
                                             stiffness = Spring.StiffnessMedium,
                                         ),
                                 )
@@ -1154,7 +1159,7 @@ private fun AppleMusicControls(
                     when (state) {
                         PlayPauseVisualState.Loading -> {
                             CircularWavyProgressIndicator(
-                                modifier = Modifier.size(42.dp),
+                                modifier = Modifier.size(38.dp),
                                 color = foregroundColor,
                             )
                         }
@@ -1162,22 +1167,88 @@ private fun AppleMusicControls(
                         PlayPauseVisualState.Playing,
                         PlayPauseVisualState.Paused,
                         -> {
-                            val playing = state == PlayPauseVisualState.Playing
-                            Icon(
-                                painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
-                                contentDescription =
-                                    if (playing) {
-                                        stringResource(R.string.widget_pause)
-                                    } else {
-                                        stringResource(R.string.play)
-                                    },
-                                tint = foregroundColor,
-                                modifier = Modifier.size(54.dp),
+                            ApplePlayPauseGlyph(
+                                isPlaying = state == PlayPauseVisualState.Playing,
+                                color = foregroundColor.copy(alpha = 0.96f),
+                                modifier = Modifier.size(42.dp),
                             )
                         }
                     }
                 }
             }
+
+            AppleMusicPressableIcon(
+                touchSize = 54.dp,
+                foregroundColor = foregroundColor,
+                onClick = onNextClick,
+            ) {
+                AppleSkipGlyph(
+                    isNext = true,
+                    color = foregroundColor.copy(alpha = 0.96f),
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+        }
+
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.volume_off),
+                contentDescription = stringResource(R.string.minimum_volume),
+                tint = foregroundColor.copy(alpha = 0.66f),
+                modifier = Modifier.size(16.dp),
+            )
+            AppleMusicSlider(
+                value = volume.coerceIn(0f, 1f),
+                valueRange = 0f..1f,
+                activeColor = foregroundColor.copy(alpha = 0.88f),
+                inactiveColor = foregroundColor.copy(alpha = 0.24f),
+                onValueChange = onVolumeChange,
+                onValueChangeFinished = {},
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+            )
+            Icon(
+                painter = painterResource(R.drawable.volume_up),
+                contentDescription = stringResource(R.string.maximum_volume),
+                tint = foregroundColor.copy(alpha = 0.66f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+
+        // Posisi Ikon Lirik & Antrean sejajar persis (SpaceEvenly) dengan layar pemutar utama
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppleMusicLyricsToggle(
+                foregroundColor = foregroundColor,
+                onClick = onLyricsClick,
+            )
+            if (onQueueClick != null) {
+                AppleMusicTransportButton(
+                    iconRes = R.drawable.queue_music,
+                    contentDescription = stringResource(R.string.queue),
+                    iconSize = 23.dp,
+                    touchSize = 48.dp,
+                    foregroundColor = foregroundColor.copy(alpha = 0.68f),
+                    onClick = onQueueClick,
+                )
+            }
+        }
+    }
+}
             AppleMusicTransportButton(
                 iconRes = R.drawable.skip_next,
                 contentDescription = stringResource(R.string.next),
