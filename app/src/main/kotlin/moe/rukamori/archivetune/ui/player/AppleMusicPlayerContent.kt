@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Authentic Apple Music iOS Player Style for ExTunes
- * Rotating dual-layer Gaussian blurred artwork mesh + Lossless/Codec specs + iOS transport glyphs
+ * Landscape 2-column layout + safe CanvasVideo fallback + Lossless/Codec specs + iOS transport glyphs
  * GPL-3.0 License
  */
 
@@ -135,7 +135,7 @@ fun AppleMusicPlayerContent(
     modifier: Modifier = Modifier,
 ) {
     val activeCanvasUrl = canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
-    val hasAnimatedCover = activeCanvasUrl != null
+    val hasAnimatedCover = activeCanvasUrl != null && canvasSource != null
     val highResUrl = remember(mediaMetadata.thumbnailUrl) { mediaMetadata.thumbnailUrl?.highRes() }
 
     val rawC2 = gradientColors.getOrElse(1) { gradientColors.firstOrNull() ?: Color(0xFF28282E) }
@@ -145,26 +145,6 @@ fun AppleMusicPlayerContent(
 
     val c2 by animateColorAsState(targetValue = tunedC2, animationSpec = tween(900), label = "amC2")
     val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amC3")
-
-    val infiniteTransition = rememberInfiniteTransition(label = "amArtworkMesh")
-    val rotation1 by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 28000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "amArtRot1",
-    )
-    val rotation2 by infiniteTransition.animateFloat(
-        initialValue = 360f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 36000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "amArtRot2",
-    )
 
     val artworkScale by animateFloatAsState(
         targetValue = if (isPlaying) 1.0f else 0.85f,
@@ -185,65 +165,32 @@ fun AppleMusicPlayerContent(
             .fillMaxSize()
             .background(c3),
     ) {
-        // Latar belakang asli Apple Music: 2 salinan gambar sampul yang diperbesar, diputar berlawanan, & diburamkan tebal
-        AsyncImage(
-            model = highResUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 3.2f
-                    scaleY = 3.2f
-                    rotationZ = rotation1
-                }
-                .blur(85.dp),
-        )
-        AsyncImage(
-            model = highResUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 3.6f
-                    scaleY = 3.6f
-                    rotationZ = rotation2
-                    translationX = size.width * 0.14f
-                    translationY = -size.height * 0.12f
-                    alpha = 0.68f
-                }
-                .blur(95.dp),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.14f),
-                            Color.Black.copy(alpha = 0.22f),
-                            Color.Black.copy(alpha = 0.34f),
-                        ),
-                    ),
-                ),
+        AppleMusicRotatingArtworkBackground(
+            thumbnailUrl = mediaMetadata.thumbnailUrl,
+            gradientColors = gradientColors,
+            modifier = Modifier.fillMaxSize(),
         )
 
-        // Full-bleed Animated Cover (CanvasVideo) jika tersedia
-        if (hasAnimatedCover && canvasSource != null && !landscape) {
+        if (hasAnimatedCover && !landscape) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.68f)
                     .align(Alignment.TopCenter),
             ) {
+                AsyncImage(
+                    model = highResUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 CanvasVideo(
-                    source = canvasSource,
+                    source = canvasSource!!,
                     animated = canvasPrimaryUrl,
                     animatedVertical = null,
                     videoUrl = canvasFallbackUrl,
                     videoUrlVertical = null,
-                    static = null,
+                    static = highResUrl,
                 )
                 Box(
                     modifier = Modifier
@@ -260,45 +207,35 @@ fun AppleMusicPlayerContent(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(
-                    WindowInsets.systemBars.only(
-                        WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
-                    ),
-                )
-                .padding(horizontal = 28.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Box(
+        if (landscape) {
+            Row(
                 modifier = Modifier
-                    .padding(top = 4.dp)
-                    .width(36.dp)
-                    .height(5.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.38f))
-                    .clickable { onCollapseClick() },
-            )
-
-            if (!hasAnimatedCover || landscape) {
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                        ),
+                    )
+                    .padding(horizontal = 32.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(32.dp),
+            ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f, fill = false)
-                        .padding(vertical = 8.dp),
+                        .weight(0.95f)
+                        .fillMaxHeight(),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.95f)
+                            .fillMaxHeight(0.88f)
                             .aspectRatio(1f)
                             .graphicsLayer {
                                 scaleX = artworkScale
                                 scaleY = artworkScale
                             }
                             .shadow(
-                                elevation = if (isPlaying) 30.dp else 10.dp,
+                                elevation = if (isPlaying) 28.dp else 10.dp,
                                 shape = RoundedCornerShape(14.dp),
                                 ambientColor = Color.Black.copy(alpha = 0.65f),
                                 spotColor = Color.Black.copy(alpha = 0.80f),
@@ -312,248 +249,398 @@ fun AppleMusicPlayerContent(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        if (hasAnimatedCover) {
+                            CanvasVideo(
+                                source = canvasSource!!,
+                                animated = canvasPrimaryUrl,
+                                animatedVertical = null,
+                                videoUrl = canvasFallbackUrl,
+                                videoUrlVertical = null,
+                                static = highResUrl,
+                            )
+                        }
                     }
                 }
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
-            }
 
+                Column(
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    AppleMusicControlsBlock(
+                        mediaMetadata = mediaMetadata,
+                        currentFormat = currentFormat,
+                        playbackState = playbackState,
+                        isPlaying = isPlaying,
+                        canSkipPrevious = canSkipPrevious,
+                        canSkipNext = canSkipNext,
+                        activePosition = activePosition,
+                        duration = duration,
+                        safeDuration = safeDuration,
+                        progress = progress,
+                        remainingMs = remainingMs,
+                        currentSongLiked = currentSongLiked,
+                        volumeFraction = volumeFraction,
+                        onVolumeChange = onVolumeChange,
+                        onCollapseClick = onCollapseClick,
+                        onQueueClick = onQueueClick,
+                        onLyricsClick = onLyricsClick,
+                        onSliderValueChange = onSliderValueChange,
+                        onSliderValueChangeFinished = onSliderValueChangeFinished,
+                        onMenuClick = onMenuClick,
+                        playerConnection = playerConnection,
+                        navController = navController,
+                    )
+                }
+            }
+        } else {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                        ),
+                    )
+                    .padding(horizontal = 28.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = mediaMetadata.title,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 20.sp,
-                                    letterSpacing = (-0.3).sp,
-                                ),
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f, fill = false)
-                                    .basicMarquee()
-                                    .clickable(enabled = mediaMetadata.album != null) {
-                                        mediaMetadata.album?.let {
-                                            navController.navigateToAlbum(it.id)
-                                            onCollapseClick()
-                                        }
-                                    },
-                            )
-                            if (mediaMetadata.explicit) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(Color.White.copy(alpha = 0.65f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = "E",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                        ),
-                                        color = Color(0xFF18181A),
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = mediaMetadata.artists.joinToString { it.name },
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Normal,
-                            ),
-                            color = Color.White.copy(alpha = 0.72f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                Box(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .width(36.dp)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.38f))
+                        .clickable { onCollapseClick() },
+                )
+
+                if (!hasAnimatedCover) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .basicMarquee()
-                                .clickable(enabled = mediaMetadata.artists.isNotEmpty()) {
-                                    mediaMetadata.artists.firstOrNull()?.id?.let {
-                                        navController.navigateToArtist(it)
-                                        onCollapseClick()
-                                    }
-                                },
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .clickable { playerConnection.toggleLike() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (currentSongLiked) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .clickable { onMenuClick() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    IosPillSlider(
-                        progress = progress,
-                        onProgressChange = { frac ->
-                            onSliderValueChange((frac * safeDuration).toLong())
-                        },
-                        onProgressChangeFinished = onSliderValueChangeFinished,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = makeTimeString(activePosition),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = Color.White.copy(alpha = 0.62f),
-                        )
-
-                        if (currentFormat != null) {
-                            AppleMusicAudioQualityBadge(format = currentFormat)
+                                .fillMaxWidth(0.95f)
+                                .aspectRatio(1f)
+                                .graphicsLayer {
+                                    scaleX = artworkScale
+                                    scaleY = artworkScale
+                                }
+                                .shadow(
+                                    elevation = if (isPlaying) 30.dp else 10.dp,
+                                    shape = RoundedCornerShape(14.dp),
+                                    ambientColor = Color.Black.copy(alpha = 0.65f),
+                                    spotColor = Color.Black.copy(alpha = 0.80f),
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF1C1C20)),
+                        ) {
+                            AsyncImage(
+                                model = highResUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
-
-                        Text(
-                            text = if (duration > 0L) "-${makeTimeString(remainingMs)}" else "--:--",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = Color.White.copy(alpha = 0.62f),
-                        )
                     }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
 
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    AppleTransportButton(
-                        enabled = canSkipPrevious,
-                        onClick = { playerConnection.seekToPrevious() },
-                        size = 54.dp,
-                    ) { tint ->
-                        AppleSkipGlyph(isNext = false, color = tint, modifier = Modifier.size(34.dp))
-                    }
+                    AppleMusicControlsBlock(
+                        mediaMetadata = mediaMetadata,
+                        currentFormat = currentFormat,
+                        playbackState = playbackState,
+                        isPlaying = isPlaying,
+                        canSkipPrevious = canSkipPrevious,
+                        canSkipNext = canSkipNext,
+                        activePosition = activePosition,
+                        duration = duration,
+                        safeDuration = safeDuration,
+                        progress = progress,
+                        remainingMs = remainingMs,
+                        currentSongLiked = currentSongLiked,
+                        volumeFraction = volumeFraction,
+                        onVolumeChange = onVolumeChange,
+                        onCollapseClick = onCollapseClick,
+                        onQueueClick = onQueueClick,
+                        onLyricsClick = onLyricsClick,
+                        onSliderValueChange = onSliderValueChange,
+                        onSliderValueChangeFinished = onSliderValueChangeFinished,
+                        onMenuClick = onMenuClick,
+                        playerConnection = playerConnection,
+                        navController = navController,
+                    )
+                }
+            }
+        }
+    }
+}
 
-                    AppleTransportButton(
-                        enabled = true,
-                        onClick = {
-                            if (playbackState == STATE_ENDED) {
-                                playerConnection.player.seekTo(0, 0)
-                                playerConnection.player.playWhenReady = true
-                            } else {
-                                playerConnection.player.togglePlayPause()
+@Composable
+private fun AppleMusicControlsBlock(
+    mediaMetadata: MediaMetadata,
+    currentFormat: FormatEntity?,
+    playbackState: Int,
+    isPlaying: Boolean,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
+    activePosition: Long,
+    duration: Long,
+    safeDuration: Long,
+    progress: Float,
+    remainingMs: Long,
+    currentSongLiked: Boolean,
+    volumeFraction: Float,
+    onVolumeChange: (Float) -> Unit,
+    onCollapseClick: () -> Unit,
+    onQueueClick: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onSliderValueChange: (Long) -> Unit,
+    onSliderValueChangeFinished: () -> Unit,
+    onMenuClick: () -> Unit,
+    playerConnection: PlayerConnection,
+    navController: NavController,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = mediaMetadata.title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        letterSpacing = (-0.3).sp,
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .basicMarquee()
+                        .clickable(enabled = mediaMetadata.album != null) {
+                            mediaMetadata.album?.let {
+                                navController.navigateToAlbum(it.id)
+                                onCollapseClick()
                             }
                         },
-                        size = 68.dp,
-                    ) { tint ->
-                        ApplePlayPauseGlyph(isPlaying = isPlaying, color = tint, modifier = Modifier.size(42.dp))
-                    }
-
-                    AppleTransportButton(
-                        enabled = canSkipNext,
-                        onClick = { playerConnection.seekToNext() },
-                        size = 54.dp,
-                    ) { tint ->
-                        AppleSkipGlyph(isNext = true, color = tint, modifier = Modifier.size(34.dp))
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.62f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Box(modifier = Modifier.weight(1f)) {
-                        IosPillSlider(
-                            progress = volumeFraction.coerceIn(0f, 1f),
-                            onProgressChange = onVolumeChange,
-                            onProgressChangeFinished = {},
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.62f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onLyricsClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.lyrics),
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.68f),
-                            modifier = Modifier.size(21.dp),
-                        )
-                    }
-                    IconButton(onClick = onQueueClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.68f),
-                            modifier = Modifier.size(23.dp),
+                )
+                if (mediaMetadata.explicit) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.White.copy(alpha = 0.65f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "E",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            color = Color(0xFF18181A),
                         )
                     }
                 }
             }
+            Text(
+                text = mediaMetadata.artists.joinToString { it.name },
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+                color = Color.White.copy(alpha = 0.72f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .basicMarquee()
+                    .clickable(enabled = mediaMetadata.artists.isNotEmpty()) {
+                        mediaMetadata.artists.firstOrNull()?.id?.let {
+                            navController.navigateToArtist(it)
+                            onCollapseClick()
+                        }
+                    },
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f))
+                .clickable { playerConnection.toggleLike() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (currentSongLiked) Icons.Rounded.Star else Icons.Outlined.StarOutline,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(17.dp),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f))
+                .clickable { onMenuClick() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MoreHoriz,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        IosPillSlider(
+            progress = progress,
+            onProgressChange = { frac ->
+                onSliderValueChange((frac * safeDuration).toLong())
+            },
+            onProgressChangeFinished = onSliderValueChangeFinished,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = makeTimeString(activePosition),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = Color.White.copy(alpha = 0.62f),
+            )
+
+            if (currentFormat != null) {
+                AppleMusicAudioQualityBadge(format = currentFormat)
+            }
+
+            Text(
+                text = if (duration > 0L) "-${makeTimeString(remainingMs)}" else "--:--",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = Color.White.copy(alpha = 0.62f),
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppleTransportButton(
+            enabled = canSkipPrevious,
+            onClick = { playerConnection.seekToPrevious() },
+            size = 54.dp,
+        ) { tint ->
+            AppleSkipGlyph(isNext = false, color = tint, modifier = Modifier.size(34.dp))
+        }
+
+        AppleTransportButton(
+            enabled = true,
+            onClick = {
+                if (playbackState == STATE_ENDED) {
+                    playerConnection.player.seekTo(0, 0)
+                    playerConnection.player.playWhenReady = true
+                } else {
+                    playerConnection.player.togglePlayPause()
+                }
+            },
+            size = 68.dp,
+        ) { tint ->
+            ApplePlayPauseGlyph(isPlaying = isPlaying, color = tint, modifier = Modifier.size(42.dp))
+        }
+
+        AppleTransportButton(
+            enabled = canSkipNext,
+            onClick = { playerConnection.seekToNext() },
+            size = 54.dp,
+        ) { tint ->
+            AppleSkipGlyph(isNext = true, color = tint, modifier = Modifier.size(34.dp))
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.62f),
+            modifier = Modifier.size(16.dp),
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            IosPillSlider(
+                progress = volumeFraction.coerceIn(0f, 1f),
+                onProgressChange = onVolumeChange,
+                onProgressChangeFinished = {},
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.62f),
+            modifier = Modifier.size(16.dp),
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onLyricsClick) {
+            Icon(
+                painter = painterResource(R.drawable.lyrics),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.68f),
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        IconButton(onClick = onQueueClick) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.68f),
+                modifier = Modifier.size(23.dp),
+            )
         }
     }
 }
@@ -849,6 +936,7 @@ private fun IosPillSlider(
         }
     }
 }
+
 @Composable
 fun AppleMusicRotatingArtworkBackground(
     thumbnailUrl: String?,
