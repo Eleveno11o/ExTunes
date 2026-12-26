@@ -1388,6 +1388,7 @@ private fun AppleMusicControls(
     }
 }
 private enum class PlayPauseVisualState { Loading, Playing, Paused }
+
 @Composable
 private fun AppleMusicLyricsToggle(
     foregroundColor: Color,
