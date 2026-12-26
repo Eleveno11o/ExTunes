@@ -1446,7 +1446,7 @@ fun BottomSheetPlayer(
 
             if (isLandscape) {
                 if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
-        appleMusicContent(true)
+        appleMusicContent(true) {
                 if (playerDesignStyle == PlayerDesignStyle.V5) {
                     val littleBackground = MaterialTheme.colorScheme.primaryContainer
                     val littleTextColor = MaterialTheme.colorScheme.onPrimaryContainer
