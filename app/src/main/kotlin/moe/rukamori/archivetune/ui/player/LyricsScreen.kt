@@ -1292,6 +1292,133 @@ private fun AppleMusicControls(
                                 color = foregroundColor,
                             )
                         }
+@Composable
+private fun AppleMusicControls(
+    positionProvider: () -> Long,
+    durationProvider: () -> Long,
+    sliderPosition: Long?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    volume: Float,
+    onPositionChange: (Long) -> Unit,
+    onPositionChangeFinished: () -> Unit,
+    onVolumeChange: (Float) -> Unit,
+    onPreviousClick: () -> Unit,
+    onPlayPauseClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onQueueClick: (() -> Unit)?,
+    foregroundColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val position = positionProvider()
+    val duration = durationProvider()
+    val hasDuration = duration != C.TIME_UNSET && duration > 0L
+    val safeDuration = if (hasDuration) duration else 1L
+    val currentPosition = (sliderPosition ?: position).coerceIn(0L, safeDuration)
+    val remainingPosition = (safeDuration - currentPosition).coerceAtLeast(0L)
+    val timeLabelAlpha by animateFloatAsState(
+        targetValue = if (sliderPosition != null) SCRUBBING_TIME_LABEL_ALPHA else IDLE_TIME_LABEL_ALPHA,
+        animationSpec = tween(200),
+        label = "lyrics-time-label-alpha",
+    )
+    val playPauseState =
+        when {
+            isLoading -> PlayPauseVisualState.Loading
+            isPlaying -> PlayPauseVisualState.Playing
+            else -> PlayPauseVisualState.Paused
+        }
+
+    Column(
+        modifier = modifier.padding(bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppleMusicSlider(
+                value = currentPosition.toFloat(),
+                valueRange = 0f..safeDuration.toFloat(),
+                activeColor = foregroundColor.copy(alpha = 0.85f),
+                inactiveColor = foregroundColor.copy(alpha = 0.22f),
+                onValueChange = { onPositionChange(it.toLong()) },
+                onValueChangeFinished = onPositionChangeFinished,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = timeLabelAlpha },
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = makeTimeString(currentPosition),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = foregroundColor.copy(alpha = 0.62f),
+                )
+                Text(
+                    text = if (hasDuration) "-${makeTimeString(remainingPosition)}" else "--:--",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = foregroundColor.copy(alpha = 0.62f),
+                )
+            }
+        }
+
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppleMusicPressableIcon(
+                touchSize = 54.dp,
+                foregroundColor = foregroundColor,
+                onClick = onPreviousClick,
+            ) {
+                AppleSkipGlyph(
+                    isNext = false,
+                    color = foregroundColor.copy(alpha = 0.96f),
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+
+            AppleMusicPressableIcon(
+                touchSize = 68.dp,
+                foregroundColor = foregroundColor,
+                onClick = onPlayPauseClick,
+            ) {
+                AnimatedContent(
+                    targetState = playPauseState,
+                    transitionSpec = {
+                        (
+                            fadeIn(tween(160)) +
+                                scaleIn(
+                                    initialScale = 0.7f,
+                                    animationSpec =
+                                        spring(
+                                            dampingRatio = 0.65f,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                )
+                        ) togetherWith fadeOut(tween(120))
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "lyrics-play-pause",
+                ) { state ->
+                    when (state) {
+                        PlayPauseVisualState.Loading -> {
+                            CircularWavyProgressIndicator(
+                                modifier = Modifier.size(38.dp),
+                                color = foregroundColor,
+                            )
+                        }
 
                         PlayPauseVisualState.Playing,
                         PlayPauseVisualState.Paused,
@@ -1319,7 +1446,6 @@ private fun AppleMusicControls(
             }
         }
 
-        // 3. Bar Volume (panjang & jarak ikon speaker identik 100% dengan pemutar utama!)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1348,7 +1474,6 @@ private fun AppleMusicControls(
             )
         }
 
-        // 4. Opsi Lirik & Antrean (posisi SpaceEvenly & ukuran identik 100% dengan pemutar utama!)
         Row(
             modifier =
                 Modifier
@@ -1387,7 +1512,12 @@ private fun AppleMusicControls(
         }
     }
 }
-private enum class PlayPauseVisualState { Loading, Playing, Paused }
+
+private enum class PlayPauseVisualState {
+    Loading,
+    Playing,
+    Paused,
+}
 
 @Composable
 private fun AppleMusicLyricsToggle(
