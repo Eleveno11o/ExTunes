@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Authentic Apple Music iOS Player Style for ExTunes
- * Landscape 2-column layout + safe CanvasVideo fallback + Lossless/Codec specs + iOS transport glyphs
+ * Real spring artwork morph animation + Landscape 2-column + Lossless specs + iOS transport glyphs
  * GPL-3.0 License
  */
 
@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -112,6 +113,7 @@ fun AppleMusicPlayerContent(
     canvasPrimaryUrl: String?,
     canvasFallbackUrl: String?,
     isPlayerExpanded: Boolean,
+    isLyricsVisible: Boolean = false,
     playbackState: Int,
     isPlaying: Boolean,
     canSkipPrevious: Boolean,
@@ -146,13 +148,29 @@ fun AppleMusicPlayerContent(
     val c2 by animateColorAsState(targetValue = tunedC2, animationSpec = tween(900), label = "amC2")
     val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amC3")
 
+    // Animasi fisik sampul album: membesar penuh saat Play, sedikit mengecil saat Pause,
+    // dan menyusut meluncur ke pojok kiri atas saat masuk ke Layar Lirik!
+    val targetArtworkScale = when {
+        isLyricsVisible -> 0.17f
+        isPlaying -> 1.0f
+        else -> 0.85f
+    }
     val artworkScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.85f,
+        targetValue = targetArtworkScale,
         animationSpec = spring(
-            dampingRatio = 0.70f,
-            stiffness = Spring.StiffnessLow,
+            dampingRatio = 0.78f,
+            stiffness = 280f,
         ),
         label = "amArtworkScale",
+    )
+
+    val lyricsMorphProgress by animateFloatAsState(
+        targetValue = if (isLyricsVisible) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.80f,
+            stiffness = 280f,
+        ),
+        label = "amLyricsArtworkMorph",
     )
 
     val activePosition = sliderPosition ?: position
@@ -176,7 +194,10 @@ fun AppleMusicPlayerContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.68f)
-                    .align(Alignment.TopCenter),
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer {
+                        alpha = (1f - lyricsMorphProgress * 1.4f).coerceIn(0f, 1f)
+                    },
             ) {
                 AsyncImage(
                     model = highResUrl,
@@ -329,11 +350,17 @@ fun AppleMusicPlayerContent(
                                 .fillMaxWidth(0.95f)
                                 .aspectRatio(1f)
                                 .graphicsLayer {
+                                    // Meluncur & mengecil menuju posisi sampul mini di pojok kiri atas saat buka Lirik!
+                                    transformOrigin = TransformOrigin(
+                                        pivotFractionX = 0.5f - (0.44f * lyricsMorphProgress),
+                                        pivotFractionY = 0.5f - (0.46f * lyricsMorphProgress),
+                                    )
                                     scaleX = artworkScale
                                     scaleY = artworkScale
+                                    translationY = -size.height * 0.24f * lyricsMorphProgress
                                 }
                                 .shadow(
-                                    elevation = if (isPlaying) 30.dp else 10.dp,
+                                    elevation = if (isPlaying && !isLyricsVisible) 30.dp else 10.dp,
                                     shape = RoundedCornerShape(14.dp),
                                     ambientColor = Color.Black.copy(alpha = 0.65f),
                                     spotColor = Color.Black.copy(alpha = 0.80f),
