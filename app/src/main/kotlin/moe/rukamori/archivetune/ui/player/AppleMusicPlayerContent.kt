@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Unified Single-Screen Apple Music iOS Player & Synchronized Lyrics for ExTunes
- * Real CanvasArtworkPlayer animated cover + DstIn edge feathering + auto-hiding controls + iOS glyphs
+ * Real CanvasArtworkPlayer + balanced wide left/right lyrics + DstIn edge feathering + auto-hide controls
  * GPL-3.0 License
  */
 
@@ -97,6 +97,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -104,6 +105,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -331,7 +333,6 @@ fun AppleMusicPlayerContent(
                 .hazeSource(backdropHazeState),
         )
 
-        // Animated Cover asli menggunakan CanvasArtworkPlayer + DstIn edge feathering!
         if (hasAnimatedCover && !landscape) {
             Box(
                 modifier = Modifier
@@ -703,13 +704,30 @@ private fun AppleMusicInlineLyricsPane(
     backdropHazeState: dev.chrisbanes.haze.HazeState,
     modifier: Modifier = Modifier,
 ) {
+    val balancedWideModifier = modifier.layout { measurable, constraints ->
+        val extraPx = 16.dp.roundToPx()
+        val placeable = measurable.measure(
+            constraints.copy(
+                minWidth = (constraints.minWidth + extraPx).coerceAtLeast(0),
+                maxWidth = if (constraints.maxWidth == Constraints.Infinity) {
+                    Constraints.Infinity
+                } else {
+                    constraints.maxWidth + extraPx
+                },
+            ),
+        )
+        layout(constraints.maxWidth, placeable.height) {
+            placeable.placeRelative(x = -8.dp.roundToPx(), y = 0)
+        }
+    }
+
     when (lyricsMode) {
         LyricsMode.V2 -> {
             if (lyricsState is LyricsRenderScreenState.Loading) {
                 val lyricsFontFamily = rememberArchiveTuneLyricsFontFamily()
                 val searchingBaseStyle = MaterialTheme.typography.headlineSmall
                 Box(
-                    modifier = modifier,
+                    modifier = balancedWideModifier,
                     contentAlignment = Alignment.Center,
                 ) {
                     LyricsSearchingIndicator(
@@ -727,7 +745,7 @@ private fun AppleMusicInlineLyricsPane(
                     lyricsState = lyricsState,
                     sliderPositionProvider = sliderPositionProvider,
                     lyricsSyncOffset = lyricsSyncOffset,
-                    modifier = modifier,
+                    modifier = balancedWideModifier,
                     sourceLabel = sourceLabel,
                     textColorOverride = Color.White,
                     backdropHazeState = backdropHazeState,
@@ -740,7 +758,7 @@ private fun AppleMusicInlineLyricsPane(
                 lyricsState = lyricsState,
                 sliderPositionProvider = sliderPositionProvider,
                 lyricsSyncOffset = lyricsSyncOffset,
-                modifier = modifier,
+                modifier = balancedWideModifier,
                 sourceLabel = sourceLabel,
                 textColorOverride = Color.White,
                 backdropHazeState = backdropHazeState,
