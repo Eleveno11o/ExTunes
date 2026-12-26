@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Unified Single-Screen Apple Music iOS Player & Synchronized Lyrics for ExTunes
- * Auto-hiding bottom controls + left-aligned lyrics + spring artwork morph + Lossless specs + iOS glyphs
+ * True vertical animated cover + seamless DstIn edge feathering + balanced left/right lyrics alignment
  * GPL-3.0 License
  */
 
@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -79,12 +78,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -152,6 +154,8 @@ fun AppleMusicPlayerContent(
     canvasSource: CanvasSource?,
     canvasPrimaryUrl: String?,
     canvasFallbackUrl: String?,
+    canvasVerticalUrl: String? = null,
+    canvasVideoVerticalUrl: String? = null,
     isPlayerExpanded: Boolean,
     isLyricsVisible: Boolean = false,
     lyricsSyncOffset: Int = 0,
@@ -264,16 +268,17 @@ fun AppleMusicPlayerContent(
             }
         }
 
-    val activeCanvasUrl = canvasPrimaryUrl?.takeIf { it.isNotBlank() } ?: canvasFallbackUrl?.takeIf { it.isNotBlank() }
-    val hasAnimatedCover = activeCanvasUrl != null && canvasSource != null
+    val hasAnimatedCover = canvasSource != null && listOf(
+        canvasPrimaryUrl,
+        canvasFallbackUrl,
+        canvasVerticalUrl,
+        canvasVideoVerticalUrl,
+    ).any { !it.isNullOrBlank() }
+
     val highResUrl = remember(mediaMetadata.thumbnailUrl) { mediaMetadata.thumbnailUrl?.highRes() }
 
-    val rawC2 = gradientColors.getOrElse(1) { gradientColors.firstOrNull() ?: Color(0xFF28282E) }
-    val rawC3 = gradientColors.getOrElse(2) { rawC2 }
-    val tunedC2 = remember(rawC2) { tuneAppleMusicBackdropColor(rawC2, targetMaxLuminance = 0.34f) }
+    val rawC3 = gradientColors.getOrElse(2) { gradientColors.firstOrNull() ?: Color(0xFF28282E) }
     val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.22f) }
-
-    val c2 by animateColorAsState(targetValue = tunedC2, animationSpec = tween(900), label = "amC2")
     val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amC3")
 
     val artworkScale by animateFloatAsState(
@@ -318,14 +323,27 @@ fun AppleMusicPlayerContent(
                 .hazeSource(backdropHazeState),
         )
 
+        // Animated Cover layar penuh dengan DstIn alpha feathering (0% garis sambungan!)
         if (hasAnimatedCover && !landscape) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.68f)
+                    .fillMaxHeight(0.72f)
                     .align(Alignment.TopCenter)
                     .graphicsLayer {
                         alpha = (1f - lyricsMorph * 1.5f).coerceIn(0f, 1f)
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.Black,
+                                0.62f to Color.Black,
+                                1.0f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
                     },
             ) {
                 AsyncImage(
@@ -336,23 +354,11 @@ fun AppleMusicPlayerContent(
                 )
                 CanvasVideo(
                     source = canvasSource!!,
-                    animated = canvasPrimaryUrl,
-                    animatedVertical = null,
-                    videoUrl = canvasFallbackUrl,
-                    videoUrlVertical = null,
+                    animated = canvasPrimaryUrl ?: canvasVerticalUrl,
+                    animatedVertical = canvasVerticalUrl ?: canvasPrimaryUrl,
+                    videoUrl = canvasFallbackUrl ?: canvasVideoVerticalUrl,
+                    videoUrlVertical = canvasVideoVerticalUrl ?: canvasFallbackUrl,
                     static = highResUrl,
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.14f),
-                                0.52f to Color.Transparent,
-                                0.80f to c2.copy(alpha = 0.82f),
-                                1.0f to c3,
-                            ),
-                        ),
                 )
             }
         }
@@ -384,9 +390,7 @@ fun AppleMusicPlayerContent(
                             sourceLabel = lyricsSourceLabel,
                             lyricsSyncOffset = lyricsSyncOffset,
                             backdropHazeState = backdropHazeState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .offset(x = (-10).dp),
+                            modifier = Modifier.fillMaxSize(),
                         )
                     } else {
                         Box(
@@ -412,6 +416,16 @@ fun AppleMusicPlayerContent(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
+                            if (hasAnimatedCover) {
+                                CanvasVideo(
+                                    source = canvasSource!!,
+                                    animated = canvasPrimaryUrl ?: canvasVerticalUrl,
+                                    animatedVertical = canvasVerticalUrl ?: canvasPrimaryUrl,
+                                    videoUrl = canvasFallbackUrl ?: canvasVideoVerticalUrl,
+                                    videoUrlVertical = canvasVideoVerticalUrl ?: canvasFallbackUrl,
+                                    static = highResUrl,
+                                )
+                            }
                         }
                     }
                 }
@@ -484,14 +498,14 @@ fun AppleMusicPlayerContent(
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
                 ) {
+                    // Panel lirik rata kiri-kanan seimbang (sejajar sampul mini di kiri dan tombol ••• di kanan)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = isLyricsVisible,
                         enter = fadeIn(tween(260, delayMillis = 80)),
                         exit = fadeOut(tween(160)),
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 66.dp)
-                            .offset(x = (-10).dp),
+                            .padding(top = 66.dp),
                     ) {
                         AppleMusicInlineLyricsPane(
                             lyricsMode = lyricsMode,
