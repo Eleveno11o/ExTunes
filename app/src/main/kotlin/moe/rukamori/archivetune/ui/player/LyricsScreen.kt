@@ -1388,43 +1388,6 @@ private fun AppleMusicControls(
     }
 }
 private enum class PlayPauseVisualState { Loading, Playing, Paused }
-
-@Composable
-private fun LyricsContent(
-    lyricsMode: LyricsMode,
-    lyricsState: LyricsRenderScreenState,
-    sliderPositionProvider: () -> Long?,
-    sourceLabel: AnnotatedString?,
-    lyricsSyncOffset: Int,
-    backdropHazeState: HazeState,
-    modifier: Modifier = Modifier,
-    textColor: Color = Color.White,
-) {
-    when (lyricsMode) {
-        LyricsMode.ENHANCED -> {
-            LyricsEnhanced(
-                state = lyricsState,
-                sliderPositionProvider = sliderPositionProvider,
-                sourceLabel = sourceLabel,
-                lyricsSyncOffset = lyricsSyncOffset,
-                backdropHazeState = backdropHazeState,
-                textColor = textColor,
-                modifier = modifier,
-            )
-        }
-        LyricsMode.V2 -> {
-            LyricsV2(
-                state = lyricsState,
-                sliderPositionProvider = sliderPositionProvider,
-                sourceLabel = sourceLabel,
-                lyricsSyncOffset = lyricsSyncOffset,
-                textColor = textColor,
-                modifier = modifier,
-            )
-        }
-    }
-}
-
 @Composable
 private fun AppleMusicLyricsToggle(
     foregroundColor: Color,
