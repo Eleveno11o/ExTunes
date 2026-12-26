@@ -1711,11 +1711,11 @@ fun BottomSheetPlayer(
                                     .nestedScroll(state.preUpPostDownNestedScrollConnection),
                         )
                     }
-                } else if (playerDesignStyle == PlayerDesignStyle.V11) {
-                    v11Content(true)
-                    } else if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
+               } else if (playerDesignStyle == PlayerDesignStyle.V11) {
+    v11Content(true)
+} else if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
     appleMusicContent(true)
-
+ 
                 } else {
                     LandscapePlayerLayout(
                         modifier = Modifier
