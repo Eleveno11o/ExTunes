@@ -1488,7 +1488,10 @@ val spotifyContent: @Composable (Boolean) -> Unit = { landscape ->
             if (isLandscape) {
     if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
         appleMusicContent(true)
-        } else if (playerDesignStyle == PlayerDesignStyle.SPOTIFY) { spotifyContent(true)
+        } else if (playerDesignStyle == PlayerDesignStyle.SPOTIFY) {
+    if (!isLyricsScreenVisible) {
+        spotifyContent(true)
+    }
     } else if (playerDesignStyle == PlayerDesignStyle.V5) {
                     val littleBackground = MaterialTheme.colorScheme.primaryContainer
                     val littleTextColor = MaterialTheme.colorScheme.onPrimaryContainer
