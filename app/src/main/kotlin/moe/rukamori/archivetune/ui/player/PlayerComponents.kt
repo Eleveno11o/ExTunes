@@ -307,6 +307,7 @@ fun PlayerTopActions(
 
     when (playerDesignStyle) {
         PlayerDesignStyle.APPLE_MUSIC, 
+        PlayerDesignStyle.SPOTIFY,
         PlayerDesignStyle.V2 -> {
             val shareShape =
                 RoundedCornerShape(
@@ -987,6 +988,7 @@ fun PlayerPlaybackControls(
 
     when (playerDesignStyle) {
         PlayerDesignStyle.APPLE_MUSIC,
+        PlayerDesignStyle.SPOTIFY,
         PlayerDesignStyle.V2 -> {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth(),
