@@ -1,18 +1,21 @@
 /*
- * ArchiveTune (2026) — 1:1 Authentic Spotify Android Now Playing UI for ExTunes
- * Permanent white thumb pill slider + full-bleed Canvas + Sleep Timer + bottom device/queue bar + Lyrics preview card
+ * ArchiveTune (2026) — Scrollable 1:1 Spotify Android Now Playing UI for ExTunes
+ * Vertical scroll sheet + sticky mini top bar + live "Pratinjau lirik" card + "Kredit" & "Jelajahi" cards
  * GPL-3.0 License
  */
 
 package moe.rukamori.archivetune.ui.player
 
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -22,7 +25,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,16 +42,21 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -59,7 +69,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,13 +86,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player.REPEAT_MODE_ALL
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
@@ -89,20 +102,29 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import dev.chrisbanes.haze.rememberHazeState
 import moe.rukamori.archivetune.canvas.CanvasSource
+import moe.rukamori.archivetune.constants.LyricsMode
+import moe.rukamori.archivetune.constants.LyricsModeKey
 import moe.rukamori.archivetune.db.entities.FormatEntity
 import moe.rukamori.archivetune.db.entities.codecLabel
 import moe.rukamori.archivetune.db.entities.formattedBitrate
+import moe.rukamori.archivetune.db.entities.formattedSampleRate
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
+import moe.rukamori.archivetune.ui.component.LyricsEnhanced
+import moe.rukamori.archivetune.ui.component.LyricsV2
 import moe.rukamori.archivetune.ui.utils.highRes
 import moe.rukamori.archivetune.ui.utils.navigateToAlbum
 import moe.rukamori.archivetune.ui.utils.navigateToArtist
 import moe.rukamori.archivetune.utils.makeTimeString
+import moe.rukamori.archivetune.utils.rememberEnumPreference
+import moe.rukamori.archivetune.viewmodels.LyricsRenderViewModel
 
 private val SpotifyGreen = Color(0xFF1ED760)
 private val SpotifyDarkBase = Color(0xFF121212)
+private val SpotifyCardSurface = Color(0xFF1E1E1E)
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -136,8 +158,16 @@ fun SpotifyPlayerContent(
     navController: NavController,
     landscape: Boolean,
     modifier: Modifier = Modifier,
+    lyricsRenderViewModel: LyricsRenderViewModel = hiltViewModel(),
 ) {
     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
+    val lyricsMode by rememberEnumPreference(LyricsModeKey, LyricsMode.ENHANCED)
+    val lyricsRenderState by lyricsRenderViewModel.state.collectAsStateWithLifecycle()
+    val backdropHazeState = rememberHazeState()
+
+    LaunchedEffect(mediaMetadata.id, duration) {
+        lyricsRenderViewModel.bind(mediaMetadata.id, duration.coerceAtLeast(0L))
+    }
 
     val rawTint = gradientColors.firstOrNull() ?: Color(0xFF5A2323)
     val tunedTint = remember(rawTint) { tuneSpotifyBackdropColor(rawTint) }
@@ -156,8 +186,8 @@ fun SpotifyPlayerContent(
     val backgroundBrush = remember(topTint) {
         Brush.verticalGradient(
             0.0f to topTint,
-            0.56f to topTint.copy(alpha = 0.52f),
-            0.82f to SpotifyDarkBase,
+            0.52f to topTint.copy(alpha = 0.45f),
+            0.78f to SpotifyDarkBase,
             1.0f to SpotifyDarkBase,
         )
     }
@@ -185,7 +215,6 @@ fun SpotifyPlayerContent(
             .background(SpotifyDarkBase)
             .background(backgroundBrush),
     ) {
-        // Full-bleed Canvas video saat lagu memiliki Canvas (persis seperti Spotify asli!)
         if (hasCanvas && !landscape) {
             CanvasArtworkPlayer(
                 source = canvasSource,
@@ -202,7 +231,7 @@ fun SpotifyPlayerContent(
                         Brush.verticalGradient(
                             0.0f to Color.Black.copy(alpha = 0.36f),
                             0.46f to Color.Transparent,
-                            0.74f to SpotifyDarkBase.copy(alpha = 0.88f),
+                            0.74f to SpotifyDarkBase.copy(alpha = 0.92f),
                             1.0f to SpotifyDarkBase,
                         ),
                     ),
@@ -288,148 +317,516 @@ fun SpotifyPlayerContent(
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(
-                        WindowInsets.systemBars.only(
-                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                        ),
-                    ),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                // 1. Header Atas persis seperti referensi Spotify
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    IconButton(onClick = onCollapseClick) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(30.dp),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = "PLAYING FROM",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                letterSpacing = 1.0.sp,
-                                fontWeight = FontWeight.Normal,
-                            ),
-                            color = Color.White.copy(alpha = 0.78f),
-                        )
-                        Text(
-                            text = queueTitle?.takeIf { it.isNotBlank() } ?: mediaMetadata.album?.title ?: "ExTunes",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    IconButton(onClick = onMenuClick) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+            val listState = rememberLazyListState()
+            val showStickyMiniHeader by remember {
+                derivedStateOf {
+                    listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 180
                 }
+            }
 
-                // 2. Sampul Album Persegi dengan sudut membulat 8.dp (jika tidak full-screen Canvas)
-                if (!hasCanvas) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AsyncImage(
-                            model = highResUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.only(
+                                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                            ),
+                        ),
+                    contentPadding = PaddingValues(bottom = 36.dp),
+                ) {
+                    // Item 0: Layar Utama Pemutar Spotify (89% tinggi layar sehingga kartu Pratinjau lirik menyembul di bawah!)
+                    item(key = "spotify_hero") {
+                        Column(
+                            modifier = Modifier
+                                .fillParentMaxHeight(0.89f)
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                IconButton(onClick = onCollapseClick) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(30.dp),
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = "PLAYING FROM",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            letterSpacing = 1.0.sp,
+                                            fontWeight = FontWeight.Normal,
+                                        ),
+                                        color = Color.White.copy(alpha = 0.78f),
+                                    )
+                                    Text(
+                                        text = queueTitle?.takeIf { it.isNotBlank() } ?: mediaMetadata.album?.title ?: "ExTunes",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                        ),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                IconButton(onClick = onMenuClick) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+
+                            if (!hasCanvas) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AsyncImage(
+                                        model = highResUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .shadow(
+                                                elevation = 22.dp,
+                                                shape = RoundedCornerShape(8.dp),
+                                                ambientColor = Color.Black.copy(alpha = 0.65f),
+                                                spotColor = Color.Black.copy(alpha = 0.85f),
+                                            )
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF282828)),
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                SpotifyControlsSection(
+                                    mediaMetadata = mediaMetadata,
+                                    currentFormat = currentFormat,
+                                    playbackState = playbackState,
+                                    isPlaying = isPlaying,
+                                    repeatMode = repeatMode,
+                                    shuffleModeEnabled = shuffleModeEnabled,
+                                    canSkipPrevious = canSkipPrevious,
+                                    canSkipNext = canSkipNext,
+                                    activePosition = activePosition,
+                                    duration = duration,
+                                    safeDuration = safeDuration,
+                                    progress = progress,
+                                    lyricsCardColor = lyricsCardColor,
+                                    currentSongLiked = currentSongLiked,
+                                    onCollapseClick = onCollapseClick,
+                                    onQueueClick = onQueueClick,
+                                    onLyricsClick = onLyricsClick,
+                                    onSliderValueChange = onSliderValueChange,
+                                    onSliderValueChangeFinished = onSliderValueChangeFinished,
+                                    playerConnection = playerConnection,
+                                    navController = navController,
+                                    showBottomLyricsCard = false,
+                                )
+                            }
+                        }
+                    }
+
+                    // Item 1: Kartu "Pratinjau lirik" menyembul dari bawah & menampilkan lirik sinkron + tombol "Tampilkan lirik"!
+                    item(key = "spotify_lyrics_preview") {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .shadow(
-                                    elevation = 22.dp,
-                                    shape = RoundedCornerShape(8.dp),
-                                    ambientColor = Color.Black.copy(alpha = 0.65f),
-                                    spotColor = Color.Black.copy(alpha = 0.85f),
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(lyricsCardColor)
+                                .clickable { onLyricsClick() }
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = "Pratinjau lirik",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                ),
+                                color = Color.White,
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(210.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                            ) {
+                                when (lyricsMode) {
+                                    LyricsMode.V2 -> {
+                                        LyricsV2(
+                                            lyricsState = lyricsRenderState,
+                                            sliderPositionProvider = { sliderPosition },
+                                            lyricsSyncOffset = 0,
+                                            modifier = Modifier.fillMaxSize(),
+                                            sourceLabel = null,
+                                            textColorOverride = Color.White,
+                                            backdropHazeState = backdropHazeState,
+                                        )
+                                    }
+                                    LyricsMode.ENHANCED -> {
+                                        LyricsEnhanced(
+                                            lyricsState = lyricsRenderState,
+                                            sliderPositionProvider = { sliderPosition },
+                                            lyricsSyncOffset = 0,
+                                            modifier = Modifier.fillMaxSize(),
+                                            sourceLabel = null,
+                                            textColorOverride = Color.White,
+                                            backdropHazeState = backdropHazeState,
+                                        )
+                                    }
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .clickable { onLyricsClick() }
+                                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                            ) {
+                                Text(
+                                    text = "Tampilkan lirik",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                    ),
+                                    color = Color.Black,
                                 )
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF282828)),
-                        )
+                            }
+                        }
                     }
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
+
+                    // Item 2: Kartu "Kredit" (persis seperti screenshot kedua Spotify!)
+                    item(key = "spotify_credits_card") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(SpotifyCardSurface)
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Kredit",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                    ),
+                                    color = Color.White,
+                                )
+                                Text(
+                                    text = "Detail audio",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                    ),
+                                    color = SpotifyGreen,
+                                    modifier = Modifier.clickable { onMenuClick() },
+                                )
+                            }
+
+                            mediaMetadata.artists.forEachIndexed { index, artist ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            navController.navigateToArtist(artist.id)
+                                            onCollapseClick()
+                                        },
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = artist.name,
+                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 15.sp,
+                                            ),
+                                            color = Color.White,
+                                        )
+                                        Text(
+                                            text = if (index == 0) "Artis Utama" else "Artis Pendukung",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                            color = Color.White.copy(alpha = 0.65f),
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.12f))
+                                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "Lihat",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = Color.White,
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (currentFormat != null) {
+                                val audioInfo = listOfNotNull(
+                                    currentFormat.codecLabel(),
+                                    currentFormat.formattedBitrate(),
+                                    currentFormat.formattedSampleRate(),
+                                ).joinToString(" · ")
+                                if (audioInfo.isNotBlank()) {
+                                    Column {
+                                        Text(
+                                            text = audioInfo,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 14.sp,
+                                            ),
+                                            color = Color.White,
+                                        )
+                                        Text(
+                                            text = "Kualitas Stream Aktif",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                            color = Color.White.copy(alpha = 0.65f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Item 3: Kartu "Jelajahi" (Kartu Album & Artis seperti bagian bawah screenshot kedua!)
+                    item(key = "spotify_explore_card") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(SpotifyCardSurface)
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = "Jelajahi ${mediaMetadata.artists.firstOrNull()?.name ?: "Musik"}",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                ),
+                                color = Color.White,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                mediaMetadata.artists.firstOrNull()?.let { artist ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(140.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(topTint.copy(alpha = 0.65f))
+                                            .clickable {
+                                                navController.navigateToArtist(artist.id)
+                                                onCollapseClick()
+                                            }
+                                            .padding(12.dp),
+                                        contentAlignment = Alignment.BottomStart,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Person,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.35f),
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .align(Alignment.TopEnd),
+                                        )
+                                        Text(
+                                            text = "Halaman ${artist.name}",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = Color.White,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+
+                                mediaMetadata.album?.let { album ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(140.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF2B2B2B))
+                                            .clickable {
+                                                navController.navigateToAlbum(album.id)
+                                                onCollapseClick()
+                                            }
+                                            .padding(12.dp),
+                                        contentAlignment = Alignment.BottomStart,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Album,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.35f),
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .align(Alignment.TopEnd),
+                                        )
+                                        Text(
+                                            text = "Album: ${album.title}",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = Color.White,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                // 3. Blok Kontrol Spotify + Kartu "Pratinjau lirik" di paling bawah layar
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                // Sticky Mini Header di atas saat layar di-scroll ke bawah (persis screenshot 2 & 3!)
+                AnimatedVisibility(
+                    visible = showStickyMiniHeader,
+                    enter = fadeIn(tween(200)),
+                    exit = fadeOut(tween(150)),
+                    modifier = Modifier.align(Alignment.TopCenter),
                 ) {
-                    SpotifyControlsSection(
-                        mediaMetadata = mediaMetadata,
-                        currentFormat = currentFormat,
-                        playbackState = playbackState,
-                        isPlaying = isPlaying,
-                        repeatMode = repeatMode,
-                        shuffleModeEnabled = shuffleModeEnabled,
-                        canSkipPrevious = canSkipPrevious,
-                        canSkipNext = canSkipNext,
-                        activePosition = activePosition,
-                        duration = duration,
-                        safeDuration = safeDuration,
-                        progress = progress,
-                        lyricsCardColor = lyricsCardColor,
-                        currentSongLiked = currentSongLiked,
-                        onCollapseClick = onCollapseClick,
-                        onQueueClick = onQueueClick,
-                        onLyricsClick = onLyricsClick,
-                        onSliderValueChange = onSliderValueChange,
-                        onSliderValueChangeFinished = onSliderValueChangeFinished,
-                        playerConnection = playerConnection,
-                        navController = navController,
-                        showBottomLyricsCard = false,
-                    )
-                }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SpotifyDarkBase.copy(alpha = 0.96f))
+                            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${mediaMetadata.title} • ${mediaMetadata.artists.joinToString { it.name }}",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.basicMarquee(),
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SpeakerGroup,
+                                        contentDescription = null,
+                                        tint = SpotifyGreen,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = currentFormat?.codecLabel() ?: "ExTunes",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = SpotifyGreen,
+                                    )
+                                }
+                            }
 
-                // Kartu "Pratinjau lirik" menyembul di paling bawah persis seperti screenshot referensi!
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                        .background(lyricsCardColor)
-                        .clickable { onLyricsClick() }
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                ) {
-                    Text(
-                        text = "Pratinjau lirik",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                        ),
-                        color = Color.White,
-                    )
+                            IconButton(
+                                onClick = { playerConnection.toggleLike() },
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (currentSongLiked) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
+                                    contentDescription = null,
+                                    tint = if (currentSongLiked) SpotifyGreen else Color.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    if (playbackState == STATE_ENDED) {
+                                        playerConnection.player.seekTo(0, 0)
+                                        playerConnection.player.playWhenReady = true
+                                    } else {
+                                        playerConnection.player.togglePlayPause()
+                                    }
+                                },
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(Color.White.copy(alpha = 0.16f)),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progress)
+                                    .fillMaxHeight()
+                                    .background(SpotifyGreen),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -461,7 +858,6 @@ private fun SpotifyControlsSection(
     navController: NavController,
     showBottomLyricsCard: Boolean,
 ) {
-    // Judul + Badge E + Artis + Tombol Centang Hijau Spotify (#1ED760)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -541,7 +937,6 @@ private fun SpotifyControlsSection(
         }
     }
 
-    // Slider Spotify dengan Thumb Bulat Putih Permanen di ujung progres
     Column(modifier = Modifier.fillMaxWidth()) {
         SpotifyThumbSlider(
             progress = progress,
@@ -568,7 +963,6 @@ private fun SpotifyControlsSection(
         }
     }
 
-    // Kontrol Transport Utama Spotify
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -664,7 +1058,6 @@ private fun SpotifyControlsSection(
         }
     }
 
-    // Baris Indikator Hijau Spotify di Kiri Bawah + Ikon Queue di Kanan Bawah (persis referensi!)
     Row(
         modifier = Modifier
             .fillMaxWidth()
