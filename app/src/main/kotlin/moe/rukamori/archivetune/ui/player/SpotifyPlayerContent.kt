@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
- * Single-source-of-truth shared lyrics card & screen color + Portrait & Landscape smooth lyrics
+ * Universal English UI strings + single-source-of-truth shared lyrics card & screen color
  * GPL-3.0 License
  */
 
@@ -732,7 +732,7 @@ private fun SpotifyLyricsPreviewCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Pratinjau lirik",
+                text = "Lyrics preview",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
@@ -782,7 +782,7 @@ private fun SpotifyLyricsPreviewCard(
                     .padding(horizontal = 18.dp, vertical = 9.dp),
             ) {
                 Text(
-                    text = "Tampilkan lirik",
+                    text = "Show lyrics",
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -816,7 +816,7 @@ private fun SpotifyCreditsCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Kredit",
+                text = "Credits",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -824,7 +824,7 @@ private fun SpotifyCreditsCard(
                 color = Color.White,
             )
             Text(
-                text = "Detail audio",
+                text = "Audio details",
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
@@ -855,7 +855,7 @@ private fun SpotifyCreditsCard(
                         color = Color.White,
                     )
                     Text(
-                        text = if (index == 0) "Artis Utama" else "Artis Pendukung",
+                        text = if (index == 0) "Main Artist" else "Featured Artist",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = Color.White.copy(alpha = 0.65f),
                     )
@@ -867,7 +867,7 @@ private fun SpotifyCreditsCard(
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        text = "Lihat",
+                        text = "View",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Bold,
                         ),
@@ -894,7 +894,7 @@ private fun SpotifyCreditsCard(
                         color = Color.White,
                     )
                     Text(
-                        text = "Kualitas Stream Aktif",
+                        text = "Active Stream Quality",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = Color.White.copy(alpha = 0.65f),
                     )
@@ -920,7 +920,7 @@ private fun SpotifyExploreCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Jelajahi ${mediaMetadata.artists.firstOrNull()?.name ?: "Musik"}",
+            text = "Explore ${mediaMetadata.artists.firstOrNull()?.name ?: "Music"}",
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
@@ -954,7 +954,7 @@ private fun SpotifyExploreCard(
                             .align(Alignment.TopEnd),
                     )
                     Text(
-                        text = "Halaman ${artist.name}",
+                        text = "${artist.name} Page",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold,
                         ),
