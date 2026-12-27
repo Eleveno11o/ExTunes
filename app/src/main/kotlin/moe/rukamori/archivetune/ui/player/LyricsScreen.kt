@@ -212,6 +212,20 @@ fun LyricsScreen(
     lyricsRenderViewModel: LyricsRenderViewModel = hiltViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
+    val playerDesignStyle by rememberEnumPreference(PlayerDesignStyleKey, PlayerDesignStyle.V4)
+if (playerDesignStyle == PlayerDesignStyle.SPOTIFY) {
+    SpotifyLyricsScreen(
+        mediaMetadata = mediaMetadata,
+        onBackClick = onBackClick,
+        lyricsSyncOffset = lyricsSyncOffset,
+        onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
+        onQueueClick = onQueueClick,
+        modifier = modifier,
+        lyricsRenderViewModel = lyricsRenderViewModel,
+    )
+    return
+}
+
     val player = playerConnection.player
     val context = LocalContext.current
     val menuState = LocalMenuState.current
