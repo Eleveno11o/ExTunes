@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Scrollable 1:1 Spotify Android Now Playing & Full Lyrics UI for ExTunes
- * Portrait & Landscape scrollable cards + sticky mini header + Pratinjau lirik + Kredit + SpotifyLyricsScreen
+ * Auto-fetching live lyrics preview + Portrait & Landscape scrollable cards + sticky mini header + SpotifyLyricsScreen
  * GPL-3.0 License
  */
 
@@ -116,11 +116,15 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.size.Size
 import coil3.toBitmap
+import dagger.hilt.android.EntryPointAccessors
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import moe.rukamori.archivetune.LocalDatabase
 import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.canvas.CanvasSource
 import moe.rukamori.archivetune.constants.LyricsControlsVisibility
@@ -131,6 +135,8 @@ import moe.rukamori.archivetune.db.entities.FormatEntity
 import moe.rukamori.archivetune.db.entities.codecLabel
 import moe.rukamori.archivetune.db.entities.formattedBitrate
 import moe.rukamori.archivetune.db.entities.formattedSampleRate
+import moe.rukamori.archivetune.db.entities.needsRemoteFetch
+import moe.rukamori.archivetune.di.LyricsHelperEntryPoint
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
@@ -185,13 +191,55 @@ fun SpotifyPlayerContent(
     modifier: Modifier = Modifier,
     lyricsRenderViewModel: LyricsRenderViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
+    val database = LocalDatabase.current
     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
     val lyricsMode by rememberEnumPreference(LyricsModeKey, LyricsMode.ENHANCED)
+    val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
     val lyricsRenderState by lyricsRenderViewModel.state.collectAsStateWithLifecycle()
     val backdropHazeState = rememberHazeState()
 
+    val lyricsHelper = remember(context) {
+        EntryPointAccessors
+            .fromApplication(
+                context.applicationContext,
+                LyricsHelperEntryPoint::class.java,
+            ).lyricsHelper()
+    }
+
     LaunchedEffect(mediaMetadata.id, duration) {
         lyricsRenderViewModel.bind(mediaMetadata.id, duration.coerceAtLeast(0L))
+    }
+
+    // Otomatis unduh lirik di latar belakang begitu lagu diputar agar "Pratinjau lirik" langsung terisi!
+    LaunchedEffect(mediaMetadata.id, currentLyrics?.lyrics) {
+        if (mediaMetadata.isPodcast) return@LaunchedEffect
+        if (!currentLyrics.needsRemoteFetch()) return@LaunchedEffect
+        try {
+            val existingLyrics = withContext(Dispatchers.IO) {
+                database.lyrics(mediaMetadata.id).first()
+            }
+            if (!existingLyrics.needsRemoteFetch()) return@LaunchedEffect
+            val fetched = withContext(Dispatchers.IO) {
+                lyricsHelper.getLyrics(mediaMetadata)
+            }
+            if (!fetched.isConclusive) return@LaunchedEffect
+            withContext(Dispatchers.IO) {
+                database.query {
+                    saveFetchedLyrics(
+                        id = mediaMetadata.id,
+                        lyrics = fetched.lyrics,
+                        provider = fetched.providerName,
+                        providerUrl = fetched.providerUrl,
+                        providerAuthor = fetched.author,
+                        providerAuthorUrl = fetched.authorUrl,
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     val rawTint = gradientColors.firstOrNull() ?: Color(0xFF5A2323)
