@@ -738,6 +738,7 @@ enum class PlayerDesignStyle {
     V10,
     V11,
     APPLE_MUSIC, 
+    SPOTIFY, 
 }
 
 enum class PlayerBackgroundStyle {
