@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
- * Isolated 60fps lyrics viewport (no parent recomposition) + auto-fetch lyrics + SpotifyLyricsScreen
+ * Vivid album-colored solid backdrop (Vibrant/Dominant swatch) + active HazeSource for 120fps lyrics
  * GPL-3.0 License
  */
 
@@ -118,6 +118,7 @@ import coil3.request.allowHardware
 import coil3.size.Size
 import coil3.toBitmap
 import dagger.hilt.android.EntryPointAccessors
+import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -695,71 +696,81 @@ private fun SpotifyLyricsPreviewCard(
     onLyricsClick: () -> Unit,
 ) {
     val previewHazeState = rememberHazeState()
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(lyricsCardColor)
-            .clickable { onLyricsClick() }
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .clickable { onLyricsClick() },
     ) {
-        Text(
-            text = "Pratinjau lirik",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-            ),
-            color = Color.White,
-        )
-
         Box(
+            modifier = Modifier
+                .matchParentSize()
+                .hazeSource(previewHazeState)
+                .background(lyricsCardColor),
+        )
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
-                .clip(RoundedCornerShape(8.dp)),
-        ) {
-            when (lyricsMode) {
-                LyricsMode.V2 -> {
-                    LyricsV2(
-                        lyricsState = lyricsRenderState,
-                        sliderPositionProvider = { sliderPosition },
-                        lyricsSyncOffset = 0,
-                        modifier = Modifier.fillMaxSize(),
-                        sourceLabel = null,
-                        textColorOverride = Color.White,
-                        backdropHazeState = previewHazeState,
-                    )
-                }
-                LyricsMode.ENHANCED -> {
-                    LyricsEnhanced(
-                        lyricsState = lyricsRenderState,
-                        sliderPositionProvider = { sliderPosition },
-                        lyricsSyncOffset = 0,
-                        modifier = Modifier.fillMaxSize(),
-                        sourceLabel = null,
-                        textColorOverride = Color.White,
-                        backdropHazeState = previewHazeState,
-                    )
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Color.White)
-                .clickable { onLyricsClick() }
-                .padding(horizontal = 18.dp, vertical = 9.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Tampilkan lirik",
-                style = MaterialTheme.typography.labelLarge.copy(
+                text = "Pratinjau lirik",
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                 ),
-                color = Color.Black,
+                color = Color.White,
             )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            ) {
+                when (lyricsMode) {
+                    LyricsMode.V2 -> {
+                        LyricsV2(
+                            lyricsState = lyricsRenderState,
+                            sliderPositionProvider = { sliderPosition },
+                            lyricsSyncOffset = 0,
+                            modifier = Modifier.fillMaxSize(),
+                            sourceLabel = null,
+                            textColorOverride = Color.White,
+                            backdropHazeState = previewHazeState,
+                        )
+                    }
+                    LyricsMode.ENHANCED -> {
+                        LyricsEnhanced(
+                            lyricsState = lyricsRenderState,
+                            sliderPositionProvider = { sliderPosition },
+                            lyricsSyncOffset = 0,
+                            modifier = Modifier.fillMaxSize(),
+                            sourceLabel = null,
+                            textColorOverride = Color.White,
+                            backdropHazeState = previewHazeState,
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable { onLyricsClick() }
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = "Tampilkan lirik",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                    ),
+                    color = Color.Black,
+                )
+            }
         }
     }
 }
@@ -1324,8 +1335,8 @@ private fun SpotifyThumbSlider(
 
 private fun tuneSpotifyBackdropColor(color: Color): Color {
     val lum = color.luminance()
-    return if (lum > 0.34f && lum > 0.001f) {
-        val factor = (0.34f / lum).coerceIn(0.45f, 0.88f)
+    return if (lum > 0.36f && lum > 0.001f) {
+        val factor = (0.36f / lum).coerceIn(0.45f, 0.88f)
         Color(
             red = (color.red * factor).coerceIn(0f, 1f),
             green = (color.green * factor).coerceIn(0f, 1f),
@@ -1345,25 +1356,12 @@ private fun tuneSpotifyBackdropColor(color: Color): Color {
 }
 
 private fun tuneSpotifyLyricsCardColor(color: Color): Color {
-    val lum = color.luminance()
-    return if (lum > 0.42f && lum > 0.001f) {
-        val factor = (0.42f / lum).coerceIn(0.55f, 0.90f)
-        Color(
-            red = (color.red * factor).coerceIn(0f, 1f),
-            green = (color.green * factor).coerceIn(0f, 1f),
-            blue = (color.blue * factor).coerceIn(0f, 1f),
-            alpha = 1f,
-        )
-    } else if (lum < 0.12f) {
-        Color(
-            red = (color.red + 0.22f).coerceIn(0f, 1f),
-            green = (color.green + 0.18f).coerceIn(0f, 1f),
-            blue = (color.blue + 0.18f).coerceIn(0f, 1f),
-            alpha = 1f,
-        )
-    } else {
-        color.copy(alpha = 1f)
-    }
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    // Pertahankan hue & saturasi warna dominan sampul album agar kaya dan tidak menjadi abu-abu!
+    val vividSaturation = hsv[1].coerceAtLeast(0.42f).coerceAtMost(0.92f)
+    val richValue = hsv[2].coerceIn(0.42f, 0.68f)
+    return Color(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], vividSaturation, richValue)))
 }
 
 @Composable
@@ -1393,11 +1391,11 @@ fun SpotifyLyricsScreen(
     )
 
     var sliderPosition by remember(mediaMetadata.id) { mutableStateOf<Long?>(null) }
-    var cardColor by remember(mediaMetadata.thumbnailUrl) { mutableStateOf(Color(0xFF6B1414)) }
+    var cardColor by remember(mediaMetadata.thumbnailUrl) { mutableStateOf(Color(0xFF7A1C1C)) }
 
-    val fallbackColor = remember { Color.Black.toArgb() }
+    val fallbackColor = remember { Color(0xFF7A1C1C).toArgb() }
     LaunchedEffect(mediaMetadata.id, mediaMetadata.thumbnailUrl) {
-        val thumbnailUrl = mediaMetadata.thumbnailUrl ?: return@LaunchedEffect
+        val thumbnailUrl = mediaMetadata.thumbnailUrl?.highRes() ?: return@LaunchedEffect
         try {
             val request = ImageRequest.Builder(context)
                 .data(thumbnailUrl)
@@ -1412,11 +1410,15 @@ fun SpotifyLyricsScreen(
                 val palette = withContext(Dispatchers.Default) {
                     Palette.from(bitmap).generate()
                 }
-                val extracted = PlayerColorExtractor.extractGradientColors(
-                    palette = palette,
-                    fallbackColor = fallbackColor,
-                )
-                cardColor = tuneSpotifyLyricsCardColor(extracted.firstOrNull() ?: Color(0xFF6B1414))
+                val swatchColor = palette.vibrantSwatch?.rgb
+                    ?: palette.darkVibrantSwatch?.rgb
+                    ?: palette.dominantSwatch?.rgb
+                    ?: PlayerColorExtractor.extractGradientColors(
+                        palette = palette,
+                        fallbackColor = fallbackColor,
+                    ).firstOrNull()?.toArgb()
+                    ?: fallbackColor
+                cardColor = tuneSpotifyLyricsCardColor(Color(swatchColor))
             }
         } catch (_: Exception) {
         }
@@ -1424,7 +1426,7 @@ fun SpotifyLyricsScreen(
 
     val animatedBgColor by animateColorAsState(
         targetValue = cardColor,
-        animationSpec = tween(700),
+        animationSpec = tween(600),
         label = "spotifyLyricsScreenBg",
     )
 
@@ -1435,119 +1437,128 @@ fun SpotifyLyricsScreen(
 
     BackHandler(onBack = onBackClick)
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(animatedBgColor)
-            .windowInsetsPadding(WindowInsets.systemBars)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = mediaMetadata.title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                    ),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.basicMarquee(),
-                )
-                Text(
-                    text = mediaMetadata.artists.joinToString { it.name },
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = Color.White.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.basicMarquee(),
-                )
-            }
-            IconButton(
-                onClick = {
-                    menuState.show {
-                        LyricsMenu(
-                            lyricsProvider = { currentLyrics },
-                            mediaMetadataProvider = { mediaMetadata },
-                            lyricsSyncOffset = lyricsSyncOffset,
-                            onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
-                            controlsVisibilityState = controlsVisibilityState,
-                            onControlsVisibilityChange = { controlsVisibilityState.value = it },
-                            onDismiss = menuState::dismiss,
-                            lyricsRenderViewModel = lyricsRenderViewModel,
-                        )
-                    }
-                },
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-
+    Box(modifier = modifier.fillMaxSize()) {
+        // Lapisan latar belakang warna solid album yang terhubung ke HazeSource agar blur lirik mulus 120fps!
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .fillMaxSize()
+                .hazeSource(lyricsHazeState)
+                .background(animatedBgColor),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            when (lyricsMode) {
-                LyricsMode.V2 -> {
-                    LyricsV2(
-                        lyricsState = lyricsRenderState,
-                        sliderPositionProvider = { sliderPosition },
-                        lyricsSyncOffset = lyricsSyncOffset,
-                        modifier = Modifier.fillMaxSize(),
-                        sourceLabel = null,
-                        textColorOverride = Color.White,
-                        backdropHazeState = lyricsHazeState,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp),
                     )
                 }
-                LyricsMode.ENHANCED -> {
-                    LyricsEnhanced(
-                        lyricsState = lyricsRenderState,
-                        sliderPositionProvider = { sliderPosition },
-                        lyricsSyncOffset = lyricsSyncOffset,
-                        modifier = Modifier.fillMaxSize(),
-                        sourceLabel = null,
-                        textColorOverride = Color.White,
-                        backdropHazeState = lyricsHazeState,
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = mediaMetadata.title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                    Text(
+                        text = mediaMetadata.artists.joinToString { it.name },
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        menuState.show {
+                            LyricsMenu(
+                                lyricsProvider = { currentLyrics },
+                                mediaMetadataProvider = { mediaMetadata },
+                                lyricsSyncOffset = lyricsSyncOffset,
+                                onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
+                                controlsVisibilityState = controlsVisibilityState,
+                                onControlsVisibilityChange = { controlsVisibilityState.value = it },
+                                onDismiss = menuState::dismiss,
+                                lyricsRenderViewModel = lyricsRenderViewModel,
+                            )
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
-        }
 
-        SpotifyLyricsBottomBar(
-            mediaId = mediaMetadata.id,
-            player = player,
-            playbackState = playbackState,
-            isPlaying = isPlaying,
-            sliderPosition = sliderPosition,
-            onSliderPositionChange = { sliderPosition = it },
-            onQueueClick = onQueueClick,
-        )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+            ) {
+                when (lyricsMode) {
+                    LyricsMode.V2 -> {
+                        LyricsV2(
+                            lyricsState = lyricsRenderState,
+                            sliderPositionProvider = { sliderPosition },
+                            lyricsSyncOffset = lyricsSyncOffset,
+                            modifier = Modifier.fillMaxSize(),
+                            sourceLabel = null,
+                            textColorOverride = Color.White,
+                            backdropHazeState = lyricsHazeState,
+                        )
+                    }
+                    LyricsMode.ENHANCED -> {
+                        LyricsEnhanced(
+                            lyricsState = lyricsRenderState,
+                            sliderPositionProvider = { sliderPosition },
+                            lyricsSyncOffset = lyricsSyncOffset,
+                            modifier = Modifier.fillMaxSize(),
+                            sourceLabel = null,
+                            textColorOverride = Color.White,
+                            backdropHazeState = lyricsHazeState,
+                        )
+                    }
+                }
+            }
+
+            SpotifyLyricsBottomBar(
+                mediaId = mediaMetadata.id,
+                player = player,
+                playbackState = playbackState,
+                isPlaying = isPlaying,
+                sliderPosition = sliderPosition,
+                onSliderPositionChange = { sliderPosition = it },
+                onQueueClick = onQueueClick,
+            )
+        }
     }
 }
 
