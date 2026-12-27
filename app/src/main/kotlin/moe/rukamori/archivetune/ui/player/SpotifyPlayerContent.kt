@@ -1,11 +1,12 @@
 /*
  * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
- * Identical album backdrop color between Pratinjau lirik & SpotifyLyricsScreen + centered active lyric line
+ * Single-source-of-truth shared lyrics card & screen color + Portrait & Landscape smooth lyrics
  * GPL-3.0 License
  */
 
 package moe.rukamori.archivetune.ui.player
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -94,6 +95,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -113,13 +115,7 @@ import androidx.media3.common.Player.STATE_READY
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.navigation.NavController
-import androidx.palette.graphics.Palette
 import coil3.compose.AsyncImage
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.size.Size
-import coil3.toBitmap
 import dagger.hilt.android.EntryPointAccessors
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -149,7 +145,6 @@ import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.LyricsEnhanced
 import moe.rukamori.archivetune.ui.component.LyricsV2
 import moe.rukamori.archivetune.ui.menu.LyricsMenu
-import moe.rukamori.archivetune.ui.theme.PlayerColorExtractor
 import moe.rukamori.archivetune.ui.utils.highRes
 import moe.rukamori.archivetune.ui.utils.navigateToAlbum
 import moe.rukamori.archivetune.ui.utils.navigateToArtist
@@ -161,6 +156,10 @@ import moe.rukamori.archivetune.viewmodels.LyricsRenderViewModel
 private val SpotifyGreen = Color(0xFF1ED760)
 private val SpotifyDarkBase = Color(0xFF121212)
 private val SpotifyCardSurface = Color(0xFF1E1E1E)
+
+internal object SpotifySharedColors {
+    var activeLyricsCardColor by mutableStateOf(Color(0xFF6B2A1A))
+}
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -258,6 +257,10 @@ fun SpotifyPlayerContent(
         animationSpec = tween(750),
         label = "spotifyLyricsCard",
     )
+
+    LaunchedEffect(lyricsCardColor) {
+        SpotifySharedColors.activeLyricsCardColor = lyricsCardColor
+    }
 
     val backgroundBrush = remember(topTint) {
         Brush.verticalGradient(
@@ -1391,8 +1394,8 @@ fun SpotifyLyricsScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val player = playerConnection.player
-    val context = LocalContext.current
     val menuState = LocalMenuState.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val playbackState by playerConnection.playbackState.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
@@ -1406,38 +1409,10 @@ fun SpotifyLyricsScreen(
     )
 
     var sliderPosition by remember(mediaMetadata.id) { mutableStateOf<Long?>(null) }
-    var cardColor by remember(mediaMetadata.thumbnailUrl) { mutableStateOf(Color(0xFF6B2A1A)) }
-
-    val fallbackColor = remember { Color.Black.toArgb() }
-    LaunchedEffect(mediaMetadata.id, mediaMetadata.thumbnailUrl) {
-        val thumbnailUrl = mediaMetadata.thumbnailUrl ?: return@LaunchedEffect
-        try {
-            val request = ImageRequest.Builder(context)
-                .data(thumbnailUrl)
-                .size(Size(128, 128))
-                .allowHardware(false)
-                .build()
-            val image = withContext(Dispatchers.IO) {
-                context.imageLoader.execute(request)
-            }.image
-            if (image != null) {
-                val bitmap = image.toBitmap()
-                val palette = withContext(Dispatchers.Default) {
-                    Palette.from(bitmap).generate()
-                }
-                val rawTint = PlayerColorExtractor.extractGradientColors(
-                    palette = palette,
-                    fallbackColor = fallbackColor,
-                ).firstOrNull() ?: Color(0xFF5A2323)
-                cardColor = tuneSpotifyLyricsCardColor(rawTint)
-            }
-        } catch (_: Exception) {
-        }
-    }
 
     val animatedBgColor by animateColorAsState(
-        targetValue = cardColor,
-        animationSpec = tween(600),
+        targetValue = SpotifySharedColors.activeLyricsCardColor,
+        animationSpec = tween(400),
         label = "spotifyLyricsScreenBg",
     )
 
@@ -1455,7 +1430,7 @@ fun SpotifyLyricsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars)
-                .padding(horizontal = 20.dp, vertical = 6.dp),
+                .padding(horizontal = if (isLandscape) 28.dp else 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -1541,7 +1516,7 @@ fun SpotifyLyricsScreen(
                             blendMode = BlendMode.DstIn,
                         )
                     }
-                    .padding(top = 56.dp, bottom = 8.dp),
+                    .padding(top = if (isLandscape) 12.dp else 56.dp, bottom = 6.dp),
             ) {
                 when (lyricsMode) {
                     LyricsMode.V2 -> {
