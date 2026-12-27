@@ -505,7 +505,7 @@ private fun SpotifyControlsSection(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { playerConnection.triggerShuffle() }) {
+        IconButton(onClick = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled }) {
             Icon(
                 imageVector = Icons.Rounded.Shuffle,
                 contentDescription = null,
