@@ -2056,6 +2056,8 @@ val spotifyContent: @Composable (Boolean) -> Unit = { landscape ->
                     v11Content(false)
                     } else if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
     appleMusicContent(false)
+    } else if (playerDesignStyle == PlayerDesignStyle.SPOTIFY) {
+    spotifyContent(false)
 
                 } else {
                     Column(
@@ -2088,7 +2090,7 @@ val spotifyContent: @Composable (Boolean) -> Unit = { landscape ->
                     }
                 }
             }
-                        if (playerDesignStyle != PlayerDesignStyle.APPLE_MUSIC) {
+                        if (playerDesignStyle != PlayerDesignStyle.APPLE_MUSIC && playerDesignStyle != PlayerDesignStyle.SPOTIFY) {
                 QueueFooter(
                     playerBottomSheetState = state,
                     navController = navController,
