@@ -263,6 +263,7 @@ internal fun QueueFooter(
     ) {
         when (playerDesignStyle) {
             PlayerDesignStyle.APPLE_MUSIC,
+            PlayerDesignStyle.SPOTIFY,
             PlayerDesignStyle.V2 -> {
                 QueueCollapsedContentV2(
                     showCodecOnPlayer = showCodecOnPlayer,
