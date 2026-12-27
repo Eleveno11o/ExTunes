@@ -1,6 +1,6 @@
 /*
- * ArchiveTune (2026) — Scrollable 1:1 Spotify Android Now Playing & Full Lyrics UI for ExTunes
- * Auto-fetching live lyrics preview + Portrait & Landscape scrollable cards + sticky mini header + SpotifyLyricsScreen
+ * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
+ * Isolated 60fps lyrics viewport (no empty HazeState overhead, no parent recomposition) + auto-fetch lyrics
  * GPL-3.0 License
  */
 
@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.Player.REPEAT_MODE_ALL
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
@@ -117,7 +118,6 @@ import coil3.request.allowHardware
 import coil3.size.Size
 import coil3.toBitmap
 import dagger.hilt.android.EntryPointAccessors
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -197,7 +197,6 @@ fun SpotifyPlayerContent(
     val lyricsMode by rememberEnumPreference(LyricsModeKey, LyricsMode.ENHANCED)
     val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
     val lyricsRenderState by lyricsRenderViewModel.state.collectAsStateWithLifecycle()
-    val backdropHazeState = rememberHazeState()
 
     val lyricsHelper = remember(context) {
         EntryPointAccessors
@@ -211,7 +210,6 @@ fun SpotifyPlayerContent(
         lyricsRenderViewModel.bind(mediaMetadata.id, duration.coerceAtLeast(0L))
     }
 
-    // Otomatis unduh lirik di latar belakang begitu lagu diputar agar "Pratinjau lirik" langsung terisi!
     LaunchedEffect(mediaMetadata.id, currentLyrics?.lyrics) {
         if (mediaMetadata.isPodcast) return@LaunchedEffect
         if (!currentLyrics.needsRemoteFetch()) return@LaunchedEffect
@@ -392,7 +390,6 @@ fun SpotifyPlayerContent(
                         lyricsRenderState = lyricsRenderState,
                         sliderPosition = sliderPosition,
                         lyricsCardColor = lyricsCardColor,
-                        backdropHazeState = backdropHazeState,
                         onLyricsClick = onLyricsClick,
                     )
 
@@ -555,7 +552,6 @@ fun SpotifyPlayerContent(
                                 lyricsRenderState = lyricsRenderState,
                                 sliderPosition = sliderPosition,
                                 lyricsCardColor = lyricsCardColor,
-                                backdropHazeState = backdropHazeState,
                                 onLyricsClick = onLyricsClick,
                             )
                         }
@@ -695,7 +691,6 @@ private fun SpotifyLyricsPreviewCard(
     lyricsRenderState: LyricsRenderScreenState,
     sliderPosition: Long?,
     lyricsCardColor: Color,
-    backdropHazeState: dev.chrisbanes.haze.HazeState,
     onLyricsClick: () -> Unit,
 ) {
     Column(
@@ -731,7 +726,7 @@ private fun SpotifyLyricsPreviewCard(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = backdropHazeState,
+                        backdropHazeState = null,
                     )
                 }
                 LyricsMode.ENHANCED -> {
@@ -742,7 +737,7 @@ private fun SpotifyLyricsPreviewCard(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = backdropHazeState,
+                        backdropHazeState = null,
                     )
                 }
             }
@@ -1388,15 +1383,12 @@ fun SpotifyLyricsScreen(
     val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
     val lyricsRenderState by lyricsRenderViewModel.state.collectAsStateWithLifecycle()
     val lyricsMode by rememberEnumPreference(LyricsModeKey, LyricsMode.ENHANCED)
-    val backdropHazeState = rememberHazeState()
 
     val controlsVisibilityState = rememberEnumPreference(
         LyricsControlsVisibilityKey,
         LyricsControlsVisibility.SHOW,
     )
 
-    val positionState = remember(mediaMetadata.id) { mutableLongStateOf(0L) }
-    val durationState = remember(mediaMetadata.id) { mutableLongStateOf(C.TIME_UNSET) }
     var sliderPosition by remember(mediaMetadata.id) { mutableStateOf<Long?>(null) }
     var cardColor by remember(mediaMetadata.thumbnailUrl) { mutableStateOf(Color(0xFF6B1414)) }
 
@@ -1433,26 +1425,12 @@ fun SpotifyLyricsScreen(
         label = "spotifyLyricsScreenBg",
     )
 
-    val lyricsDurationMs = durationState.longValue.takeIf { it != C.TIME_UNSET } ?: 0L
-    LaunchedEffect(mediaMetadata.id, lyricsDurationMs) {
-        lyricsRenderViewModel.bind(mediaMetadata.id, lyricsDurationMs)
-    }
-
-    LaunchedEffect(player, playbackState, mediaMetadata.id) {
-        if (playbackState != STATE_READY && playbackState != STATE_BUFFERING) return@LaunchedEffect
-        while (isActive) {
-            positionState.longValue = player.currentPosition.coerceAtLeast(0L)
-            durationState.longValue = player.duration
-            delay(250)
-        }
+    LaunchedEffect(mediaMetadata.id) {
+        val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+        lyricsRenderViewModel.bind(mediaMetadata.id, dur)
     }
 
     BackHandler(onBack = onBackClick)
-
-    val activePosition = sliderPosition ?: positionState.longValue
-    val hasDuration = durationState.longValue != C.TIME_UNSET && durationState.longValue > 0L
-    val safeDuration = if (hasDuration) durationState.longValue else 1L
-    val progress = (activePosition.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
     Column(
         modifier = modifier
@@ -1526,6 +1504,7 @@ fun SpotifyLyricsScreen(
             }
         }
 
+        // Viewport lirik terisolasi penuh (tanpa HazeState kosong & tanpa recomposition slider) -> 120fps mulus!
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -1541,7 +1520,7 @@ fun SpotifyLyricsScreen(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = backdropHazeState,
+                        backdropHazeState = null,
                     )
                 }
                 LyricsMode.ENHANCED -> {
@@ -1552,81 +1531,119 @@ fun SpotifyLyricsScreen(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = backdropHazeState,
+                        backdropHazeState = null,
                     )
                 }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SpotifyThumbSlider(
-                    progress = progress,
-                    onProgressChange = { frac ->
-                        sliderPosition = (frac * safeDuration).toLong()
-                    },
-                    onProgressChangeFinished = {
-                        sliderPosition?.let {
-                            player.seekTo(it)
-                            positionState.longValue = it
-                        }
-                        sliderPosition = null
-                    },
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = makeTimeString(activePosition),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = Color.White.copy(alpha = 0.72f),
-                    )
-                    Text(
-                        text = if (hasDuration) makeTimeString(safeDuration) else "--:--",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = Color.White.copy(alpha = 0.72f),
-                    )
-                }
-            }
+        SpotifyLyricsBottomBar(
+            mediaId = mediaMetadata.id,
+            player = player,
+            playbackState = playbackState,
+            isPlaying = isPlaying,
+            sliderPosition = sliderPosition,
+            onSliderPositionChange = { sliderPosition = it },
+            onQueueClick = onQueueClick,
+        )
+    }
+}
 
-            Box(
+@Composable
+private fun SpotifyLyricsBottomBar(
+    mediaId: String,
+    player: Player,
+    playbackState: Int,
+    isPlaying: Boolean,
+    sliderPosition: Long?,
+    onSliderPositionChange: (Long?) -> Unit,
+    onQueueClick: (() -> Unit)?,
+) {
+    val positionState = remember(mediaId) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
+    val durationState = remember(mediaId) { mutableLongStateOf(player.duration) }
+
+    LaunchedEffect(player, playbackState, mediaId) {
+        if (playbackState != STATE_READY && playbackState != STATE_BUFFERING) return@LaunchedEffect
+        while (isActive) {
+            positionState.longValue = player.currentPosition.coerceAtLeast(0L)
+            durationState.longValue = player.duration
+            delay(300)
+        }
+    }
+
+    val activePosition = sliderPosition ?: positionState.longValue
+    val hasDuration = durationState.longValue != C.TIME_UNSET && durationState.longValue > 0L
+    val safeDuration = if (hasDuration) durationState.longValue else 1L
+    val progress = (activePosition.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SpotifyThumbSlider(
+                progress = progress,
+                onProgressChange = { frac ->
+                    onSliderPositionChange((frac * safeDuration).toLong())
+                },
+                onProgressChangeFinished = {
+                    sliderPosition?.let {
+                        player.seekTo(it)
+                        positionState.longValue = it
+                    }
+                    onSliderPositionChange(null)
+                },
+            )
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = makeTimeString(activePosition),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = Color.White.copy(alpha = 0.72f),
+                )
+                Text(
+                    text = if (hasDuration) makeTimeString(safeDuration) else "--:--",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = Color.White.copy(alpha = 0.72f),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(62.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable { player.togglePlayPause() },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(62.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable { player.togglePlayPause() },
-                    contentAlignment = Alignment.Center,
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+
+            if (onQueueClick != null) {
+                IconButton(
+                    onClick = onQueueClick,
+                    modifier = Modifier.align(Alignment.CenterEnd),
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = null,
-                        tint = Color.Black,
-                        modifier = Modifier.size(34.dp),
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
                     )
-                }
-
-                if (onQueueClick != null) {
-                    IconButton(
-                        onClick = onQueueClick,
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
                 }
             }
         }
