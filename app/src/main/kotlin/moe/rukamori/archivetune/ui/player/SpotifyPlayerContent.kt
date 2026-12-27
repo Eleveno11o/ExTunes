@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
- * Single-owner LyricsRenderViewModel binding (zero ticker contention) + vivid album backdrop
+ * Identical album backdrop color between Pratinjau lirik & SpotifyLyricsScreen + centered active lyric line
  * GPL-3.0 License
  */
 
@@ -83,9 +83,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -734,7 +737,6 @@ private fun SpotifyLyricsPreviewCard(
                 color = Color.White,
             )
 
-            // Hanya jalankan komponen lirik saat kartu digulir terlihat agar tidak bentrok dengan layar lirik penuh!
             if (isVisible) {
                 Box(
                     modifier = Modifier
@@ -1404,11 +1406,11 @@ fun SpotifyLyricsScreen(
     )
 
     var sliderPosition by remember(mediaMetadata.id) { mutableStateOf<Long?>(null) }
-    var cardColor by remember(mediaMetadata.thumbnailUrl) { mutableStateOf(Color(0xFF7A1C1C)) }
+    var cardColor by remember(mediaMetadata.thumbnailUrl) { mutableStateOf(Color(0xFF6B2A1A)) }
 
-    val fallbackColor = remember { Color(0xFF7A1C1C).toArgb() }
+    val fallbackColor = remember { Color.Black.toArgb() }
     LaunchedEffect(mediaMetadata.id, mediaMetadata.thumbnailUrl) {
-        val thumbnailUrl = mediaMetadata.thumbnailUrl?.highRes() ?: return@LaunchedEffect
+        val thumbnailUrl = mediaMetadata.thumbnailUrl ?: return@LaunchedEffect
         try {
             val request = ImageRequest.Builder(context)
                 .data(thumbnailUrl)
@@ -1423,15 +1425,11 @@ fun SpotifyLyricsScreen(
                 val palette = withContext(Dispatchers.Default) {
                     Palette.from(bitmap).generate()
                 }
-                val swatchColor = palette.vibrantSwatch?.rgb
-                    ?: palette.darkVibrantSwatch?.rgb
-                    ?: palette.dominantSwatch?.rgb
-                    ?: PlayerColorExtractor.extractGradientColors(
-                        palette = palette,
-                        fallbackColor = fallbackColor,
-                    ).firstOrNull()?.toArgb()
-                    ?: fallbackColor
-                cardColor = tuneSpotifyLyricsCardColor(Color(swatchColor))
+                val rawTint = PlayerColorExtractor.extractGradientColors(
+                    palette = palette,
+                    fallbackColor = fallbackColor,
+                ).firstOrNull() ?: Color(0xFF5A2323)
+                cardColor = tuneSpotifyLyricsCardColor(rawTint)
             }
         } catch (_: Exception) {
         }
@@ -1528,7 +1526,22 @@ fun SpotifyLyricsScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.Transparent,
+                                0.12f to Color.Black,
+                                0.88f to Color.Black,
+                                1.0f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                    .padding(top = 56.dp, bottom = 8.dp),
             ) {
                 when (lyricsMode) {
                     LyricsMode.V2 -> {
