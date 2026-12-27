@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
- * Vivid album-colored solid backdrop (Vibrant/Dominant swatch) + active HazeSource for 120fps lyrics
+ * Single-owner LyricsRenderViewModel binding (zero ticker contention) + vivid album backdrop
  * GPL-3.0 License
  */
 
@@ -312,6 +312,9 @@ fun SpotifyPlayerContent(
         }
 
         if (landscape) {
+            val scrollState = rememberScrollState()
+            val isPreviewVisible by remember { derivedStateOf { scrollState.value > 20 } }
+
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -361,7 +364,7 @@ fun SpotifyPlayerContent(
                     modifier = Modifier
                         .weight(1.15f)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -392,6 +395,7 @@ fun SpotifyPlayerContent(
                         lyricsRenderState = lyricsRenderState,
                         sliderPosition = sliderPosition,
                         lyricsCardColor = lyricsCardColor,
+                        isVisible = isPreviewVisible,
                         onLyricsClick = onLyricsClick,
                     )
 
@@ -416,6 +420,11 @@ fun SpotifyPlayerContent(
             val showStickyMiniHeader by remember {
                 derivedStateOf {
                     listState.firstVisibleItemIndex > 0
+                }
+            }
+            val isPreviewScrolledIntoView by remember {
+                derivedStateOf {
+                    listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 40
                 }
             }
 
@@ -554,6 +563,7 @@ fun SpotifyPlayerContent(
                                 lyricsRenderState = lyricsRenderState,
                                 sliderPosition = sliderPosition,
                                 lyricsCardColor = lyricsCardColor,
+                                isVisible = isPreviewScrolledIntoView,
                                 onLyricsClick = onLyricsClick,
                             )
                         }
@@ -693,6 +703,7 @@ private fun SpotifyLyricsPreviewCard(
     lyricsRenderState: LyricsRenderScreenState,
     sliderPosition: Long?,
     lyricsCardColor: Color,
+    isVisible: Boolean,
     onLyricsClick: () -> Unit,
 ) {
     val previewHazeState = rememberHazeState()
@@ -723,34 +734,37 @@ private fun SpotifyLyricsPreviewCard(
                 color = Color.White,
             )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            ) {
-                when (lyricsMode) {
-                    LyricsMode.V2 -> {
-                        LyricsV2(
-                            lyricsState = lyricsRenderState,
-                            sliderPositionProvider = { sliderPosition },
-                            lyricsSyncOffset = 0,
-                            modifier = Modifier.fillMaxSize(),
-                            sourceLabel = null,
-                            textColorOverride = Color.White,
-                            backdropHazeState = previewHazeState,
-                        )
-                    }
-                    LyricsMode.ENHANCED -> {
-                        LyricsEnhanced(
-                            lyricsState = lyricsRenderState,
-                            sliderPositionProvider = { sliderPosition },
-                            lyricsSyncOffset = 0,
-                            modifier = Modifier.fillMaxSize(),
-                            sourceLabel = null,
-                            textColorOverride = Color.White,
-                            backdropHazeState = previewHazeState,
-                        )
+            // Hanya jalankan komponen lirik saat kartu digulir terlihat agar tidak bentrok dengan layar lirik penuh!
+            if (isVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(210.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                ) {
+                    when (lyricsMode) {
+                        LyricsMode.V2 -> {
+                            LyricsV2(
+                                lyricsState = lyricsRenderState,
+                                sliderPositionProvider = { sliderPosition },
+                                lyricsSyncOffset = 0,
+                                modifier = Modifier.fillMaxSize(),
+                                sourceLabel = null,
+                                textColorOverride = Color.White,
+                                backdropHazeState = previewHazeState,
+                            )
+                        }
+                        LyricsMode.ENHANCED -> {
+                            LyricsEnhanced(
+                                lyricsState = lyricsRenderState,
+                                sliderPositionProvider = { sliderPosition },
+                                lyricsSyncOffset = 0,
+                                modifier = Modifier.fillMaxSize(),
+                                sourceLabel = null,
+                                textColorOverride = Color.White,
+                                backdropHazeState = previewHazeState,
+                            )
+                        }
                     }
                 }
             }
@@ -1358,7 +1372,6 @@ private fun tuneSpotifyBackdropColor(color: Color): Color {
 private fun tuneSpotifyLyricsCardColor(color: Color): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(color.toArgb(), hsv)
-    // Pertahankan hue & saturasi warna dominan sampul album agar kaya dan tidak menjadi abu-abu!
     val vividSaturation = hsv[1].coerceAtLeast(0.42f).coerceAtMost(0.92f)
     val richValue = hsv[2].coerceIn(0.42f, 0.68f)
     return Color(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], vividSaturation, richValue)))
@@ -1430,15 +1443,9 @@ fun SpotifyLyricsScreen(
         label = "spotifyLyricsScreenBg",
     )
 
-    LaunchedEffect(mediaMetadata.id) {
-        val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
-        lyricsRenderViewModel.bind(mediaMetadata.id, dur)
-    }
-
     BackHandler(onBack = onBackClick)
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Lapisan latar belakang warna solid album yang terhubung ke HazeSource agar blur lirik mulus 120fps!
         Box(
             modifier = Modifier
                 .fillMaxSize()
