@@ -2057,8 +2057,9 @@ val spotifyContent: @Composable (Boolean) -> Unit = { landscape ->
                     } else if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
     appleMusicContent(false)
     } else if (playerDesignStyle == PlayerDesignStyle.SPOTIFY) {
-                    if (!isLyricsScreenVisible) {
-    spotifyContent(false)
+    if (!isLyricsScreenVisible) {
+        spotifyContent(false)
+    }
 
                 } else {
                     Column(
