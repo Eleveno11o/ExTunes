@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
- * Isolated 60fps lyrics viewport (no empty HazeState overhead, no parent recomposition) + auto-fetch lyrics
+ * Isolated 60fps lyrics viewport (no parent recomposition) + auto-fetch lyrics + SpotifyLyricsScreen
  * GPL-3.0 License
  */
 
@@ -118,6 +118,7 @@ import coil3.request.allowHardware
 import coil3.size.Size
 import coil3.toBitmap
 import dagger.hilt.android.EntryPointAccessors
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -693,6 +694,7 @@ private fun SpotifyLyricsPreviewCard(
     lyricsCardColor: Color,
     onLyricsClick: () -> Unit,
 ) {
+    val previewHazeState = rememberHazeState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -726,7 +728,7 @@ private fun SpotifyLyricsPreviewCard(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = null,
+                        backdropHazeState = previewHazeState,
                     )
                 }
                 LyricsMode.ENHANCED -> {
@@ -737,7 +739,7 @@ private fun SpotifyLyricsPreviewCard(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = null,
+                        backdropHazeState = previewHazeState,
                     )
                 }
             }
@@ -1383,6 +1385,7 @@ fun SpotifyLyricsScreen(
     val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
     val lyricsRenderState by lyricsRenderViewModel.state.collectAsStateWithLifecycle()
     val lyricsMode by rememberEnumPreference(LyricsModeKey, LyricsMode.ENHANCED)
+    val lyricsHazeState = rememberHazeState()
 
     val controlsVisibilityState = rememberEnumPreference(
         LyricsControlsVisibilityKey,
@@ -1504,7 +1507,6 @@ fun SpotifyLyricsScreen(
             }
         }
 
-        // Viewport lirik terisolasi penuh (tanpa HazeState kosong & tanpa recomposition slider) -> 120fps mulus!
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -1520,7 +1522,7 @@ fun SpotifyLyricsScreen(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = null,
+                        backdropHazeState = lyricsHazeState,
                     )
                 }
                 LyricsMode.ENHANCED -> {
@@ -1531,7 +1533,7 @@ fun SpotifyLyricsScreen(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = null,
                         textColorOverride = Color.White,
-                        backdropHazeState = null,
+                        backdropHazeState = lyricsHazeState,
                     )
                 }
             }
