@@ -1446,7 +1446,45 @@ fun BottomSheetPlayer(
         )
     }
 }
-     
+                   
+val spotifyContent: @Composable (Boolean) -> Unit = { landscape ->
+    enrichedMetadata?.let { metadata ->
+        SpotifyPlayerContent(
+            mediaMetadata = metadata,
+            currentFormat = currentFormat,
+            canvasSource = artworkCanvas?.source,
+            canvasPrimaryUrl = artworkCanvas?.animated,
+            canvasFallbackUrl = artworkCanvas?.videoUrl,
+            canvasVerticalUrl = artworkCanvas?.animatedVertical,
+            canvasVideoVerticalUrl = artworkCanvas?.videoUrlVertical,
+            isPlayerExpanded = state.isExpanded,
+            playbackState = playbackState,
+            isPlaying = isPlaying,
+            repeatMode = repeatMode,
+            canSkipPrevious = canSkipPrevious,
+            canSkipNext = canSkipNext,
+            sliderPosition = sliderPosition,
+            position = position,
+            duration = duration,
+            gradientColors = gradientColors,
+            queueTitle = queueTitle,
+            currentSongLiked = currentSongLiked,
+            onCollapseClick = { state.collapseSoft() },
+            onQueueClick = openQueue,
+            onLyricsClick = { isLyricsScreenVisible = true },
+            onSliderValueChange = onSliderValueChange,
+            onSliderValueChangeFinished = onSliderValueChangeFinished,
+            onMenuClick = { showPlayerMenu(metadata) },
+            playerConnection = playerConnection,
+            navController = navController,
+            landscape = landscape,
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(state.preUpPostDownNestedScrollConnection),
+        )
+    }
+}
+               
             if (isLandscape) {
     if (playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC) {
         appleMusicContent(true)
