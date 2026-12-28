@@ -1,14 +1,15 @@
 /*
- * ArchiveTune (2026) — Unified Single-Screen Apple Music iOS Player & Synchronized Lyrics for ExTunes
- * Real CanvasArtworkPlayer + balanced wide left/right lyrics + DstIn edge feathering + auto-hide controls
+ * ArchiveTune (2026) — Apple Music iOS 18 Single-Page Morphing Now Playing & Lyrics UI for ExTunes
+ * Portrait & Landscape spring-animated album artwork morphing + compact top-left mini header + synced lyrics
  * GPL-3.0 License
  */
 
 package moe.rukamori.archivetune.ui.player
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -23,20 +24,17 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,19 +55,27 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatQuote
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.rounded.Airplay
+import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,35 +84,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -124,47 +119,38 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.LocalDatabase
-import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.canvas.CanvasSource
 import moe.rukamori.archivetune.constants.LyricsMode
 import moe.rukamori.archivetune.constants.LyricsModeKey
 import moe.rukamori.archivetune.db.entities.FormatEntity
-import moe.rukamori.archivetune.db.entities.LyricsEntity
 import moe.rukamori.archivetune.db.entities.codecLabel
 import moe.rukamori.archivetune.db.entities.formattedBitrate
 import moe.rukamori.archivetune.db.entities.formattedSampleRate
 import moe.rukamori.archivetune.db.entities.needsRemoteFetch
+import moe.rukamori.archivetune.di.LyricsHelperEntryPoint
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.ui.component.LyricsEnhanced
-import moe.rukamori.archivetune.ui.component.LyricsSearchingIndicator
 import moe.rukamori.archivetune.ui.component.LyricsV2
-import moe.rukamori.archivetune.ui.component.buildLyricsSourceLabel
-import moe.rukamori.archivetune.ui.theme.rememberArchiveTuneLyricsFontFamily
 import moe.rukamori.archivetune.ui.utils.highRes
 import moe.rukamori.archivetune.ui.utils.navigateToAlbum
 import moe.rukamori.archivetune.ui.utils.navigateToArtist
 import moe.rukamori.archivetune.utils.makeTimeString
 import moe.rukamori.archivetune.utils.rememberEnumPreference
-import moe.rukamori.archivetune.viewmodels.LyricsRenderScreenState
 import moe.rukamori.archivetune.viewmodels.LyricsRenderViewModel
 
 @OptIn(UnstableApi::class)
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun AppleMusicPlayerContent(
     mediaMetadata: MediaMetadata,
     currentFormat: FormatEntity?,
-    canvasSource: CanvasSource?,
-    canvasPrimaryUrl: String?,
-    canvasFallbackUrl: String?,
+    canvasSource: CanvasSource? = null,
+    canvasPrimaryUrl: String? = null,
+    canvasFallbackUrl: String? = null,
     canvasVerticalUrl: String? = null,
     canvasVideoVerticalUrl: String? = null,
-    isPlayerExpanded: Boolean,
-    isLyricsVisible: Boolean = false,
-    lyricsSyncOffset: Int = 0,
-    onLyricsSyncOffsetChange: (Int) -> Unit = {},
+    isPlayerExpanded: Boolean = true,
     playbackState: Int,
     isPlaying: Boolean,
     canSkipPrevious: Boolean,
@@ -174,8 +160,6 @@ fun AppleMusicPlayerContent(
     duration: Long,
     gradientColors: List<Color>,
     currentSongLiked: Boolean,
-    volumeFraction: Float,
-    onVolumeChange: (Float) -> Unit,
     onCollapseClick: () -> Unit,
     onQueueClick: () -> Unit,
     onLyricsClick: () -> Unit,
@@ -190,28 +174,35 @@ fun AppleMusicPlayerContent(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
-    val lyricsMode by rememberEnumPreference(LyricsModeKey, LyricsMode.ENHANCED)
     val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
+    val lyricsMode by rememberEnumPreference(LyricsModeKey, LyricsMode.ENHANCED)
     val lyricsRenderState by lyricsRenderViewModel.state.collectAsStateWithLifecycle()
     val backdropHazeState = rememberHazeState()
-
-    var autoControlsVisible by remember { mutableStateOf(true) }
-    var touchTick by remember { mutableIntStateOf(0) }
-    val isScrubbing = sliderPosition != null
-
-    LaunchedEffect(isLyricsVisible, isPlaying, isScrubbing, touchTick) {
-        autoControlsVisible = true
-        if (!isLyricsVisible || !isPlaying || isScrubbing) return@LaunchedEffect
-        delay(3800L)
-        autoControlsVisible = false
-    }
 
     val lyricsHelper = remember(context) {
         EntryPointAccessors
             .fromApplication(
                 context.applicationContext,
-                moe.rukamori.archivetune.di.LyricsHelperEntryPoint::class.java,
+                LyricsHelperEntryPoint::class.java,
             ).lyricsHelper()
+    }
+
+    var showInlineLyrics by remember { mutableStateOf(false) }
+    var lyricsControlsVisible by remember { mutableStateOf(true) }
+    var lastTouchTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(showInlineLyrics, lastTouchTick) {
+        if (showInlineLyrics) {
+            lyricsControlsVisible = true
+            delay(4000L)
+            lyricsControlsVisible = false
+        } else {
+            lyricsControlsVisible = true
+        }
+    }
+
+    BackHandler(enabled = showInlineLyrics) {
+        showInlineLyrics = false
     }
 
     LaunchedEffect(mediaMetadata.id, duration) {
@@ -248,31 +239,6 @@ fun AppleMusicPlayerContent(
         }
     }
 
-    val lyricsSourceLabel = currentLyrics
-        ?.takeIf { entity -> entity.lyrics != LyricsEntity.LYRICS_NOT_FOUND }
-        ?.let { entity ->
-            when {
-                entity.source == LyricsEntity.Source.EMBEDDED.value -> {
-                    AnnotatedString(
-                        stringResource(R.string.lyrics_source_label, stringResource(R.string.lyrics_source_embedded)),
-                    )
-                }
-                entity.provider != null -> {
-                    val label = stringResource(R.string.lyrics_source_label, entity.provider)
-                    remember(label, entity.provider, entity.providerUrl, entity.providerAuthor, entity.providerAuthorUrl) {
-                        buildLyricsSourceLabel(
-                            text = label,
-                            providerName = entity.provider,
-                            providerUrl = entity.providerUrl,
-                            author = entity.providerAuthor,
-                            authorUrl = entity.providerAuthorUrl,
-                        )
-                    }
-                }
-                else -> null
-            }
-        }
-
     val resolvedPrimaryUrl = if (!landscape) {
         canvasVerticalUrl?.takeIf { it.isNotBlank() } ?: canvasPrimaryUrl?.takeIf { it.isNotBlank() }
     } else {
@@ -283,96 +249,120 @@ fun AppleMusicPlayerContent(
     } else {
         canvasFallbackUrl?.takeIf { it.isNotBlank() } ?: canvasVideoVerticalUrl?.takeIf { it.isNotBlank() }
     }
-    val hasAnimatedCover = !resolvedPrimaryUrl.isNullOrBlank() || !resolvedFallbackUrl.isNullOrBlank()
+    val hasCanvas = !resolvedPrimaryUrl.isNullOrBlank() || !resolvedFallbackUrl.isNullOrBlank()
 
-    val highResUrl = remember(mediaMetadata.thumbnailUrl) { mediaMetadata.thumbnailUrl?.highRes() }
+    val highResUrl = remember(mediaMetadata.thumbnailUrl) {
+        mediaMetadata.thumbnailUrl?.highRes()
+    }
 
-    val rawC3 = gradientColors.getOrElse(2) { gradientColors.firstOrNull() ?: Color(0xFF28282E) }
-    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.22f) }
-    val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amC3")
-
-    val artworkScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.85f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = Spring.StiffnessLow,
+    val infiniteTransition = rememberInfiniteTransition(label = "appleBackdropMotion")
+    val slowAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 36000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
         ),
-        label = "amArtworkScale",
+        label = "appleMeshRotation",
     )
 
-    val lyricsMorph by animateFloatAsState(
-        targetValue = if (isLyricsVisible) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = 260f,
-        ),
-        label = "amUnifiedLyricsMorph",
-    )
+    val c1 = gradientColors.getOrElse(0) { Color(0xFF1D2434) }
+    val c2 = gradientColors.getOrElse(1) { c1.copy(alpha = 0.85f) }
 
     val activePosition = sliderPosition ?: position
     val safeDuration = duration.coerceAtLeast(1L)
     val progress = (activePosition.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
-    val remainingMs = (duration - activePosition).coerceAtLeast(0L)
+
+    var volumeFraction by remember { mutableFloatStateOf(0.68f) }
+    val streamVolume by playerConnection.service.playerVolume.collectAsState()
+    LaunchedEffect(streamVolume) {
+        volumeFraction = streamVolume.coerceIn(0f, 1f)
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(c3)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    touchTick++
+            .background(Color(0xFF0A0A0D))
+            .pointerInput(showInlineLyrics) {
+                if (showInlineLyrics) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.any { it.pressed }) {
+                                lastTouchTick++
+                            }
+                        }
+                    }
                 }
             },
     ) {
-        AppleMusicRotatingArtworkBackground(
-            thumbnailUrl = mediaMetadata.thumbnailUrl,
-            gradientColors = gradientColors,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(backdropHazeState),
-        )
-
-        if (hasAnimatedCover && !landscape) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.72f)
-                    .align(Alignment.TopCenter)
-                    .graphicsLayer {
-                        alpha = (1f - lyricsMorph * 1.5f).coerceIn(0f, 1f)
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0.0f to Color.Black,
-                                0.62f to Color.Black,
-                                1.0f to Color.Transparent,
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
-            ) {
+        ) {
+            if (highResUrl != null) {
                 AsyncImage(
                     model = highResUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.65f
+                            scaleY = 1.65f
+                            rotationZ = slowAngle
+                        }
+                        .blur(95.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded),
                 )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to c1.copy(alpha = 0.42f),
+                            0.55f to c2.copy(alpha = 0.38f),
+                            1.0f to Color.Black.copy(alpha = 0.64f),
+                        ),
+                    ),
+            )
+            if (hasCanvas && !landscape && !showInlineLyrics) {
                 CanvasArtworkPlayer(
                     source = canvasSource,
                     primaryUrl = resolvedPrimaryUrl,
                     fallbackUrl = resolvedFallbackUrl,
-                    isPlaying = isPlaying && isPlayerExpanded && !isLyricsVisible,
+                    isPlaying = isPlaying && isPlayerExpanded,
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                     modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.25f),
+                                0.48f to Color.Transparent,
+                                0.78f to Color.Black.copy(alpha = 0.65f),
+                                1.0f to Color.Black.copy(alpha = 0.85f),
+                            ),
+                        ),
                 )
             }
         }
 
         if (landscape) {
+            val landscapeMiniThumbSize by animateDpAsState(
+                targetValue = if (showInlineLyrics) 48.dp else 0.dp,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                label = "appleLandscapeMiniThumb",
+            )
+            val landscapeArtworkFraction by animateFloatAsState(
+                targetValue = if (showInlineLyrics) 0f else 0.76f,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                label = "appleLandscapeArtworkFraction",
+            )
+
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -381,43 +371,101 @@ fun AppleMusicPlayerContent(
                             WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                         ),
                     )
-                    .padding(horizontal = 32.dp, vertical = 14.dp),
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                Box(
+                // Left Column: Morphing Album Cover + Track Metadata + Audio Controls
+                Column(
                     modifier = Modifier
-                        .weight(0.95f)
+                        .weight(if (showInlineLyrics) 0.88f else 1f)
                         .fillMaxHeight(),
-                    contentAlignment = Alignment.Center,
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (isLyricsVisible) {
-                        AppleMusicInlineLyricsPane(
-                            lyricsMode = lyricsMode,
-                            lyricsState = lyricsRenderState,
-                            sliderPositionProvider = { sliderPosition },
-                            sourceLabel = lyricsSourceLabel,
-                            lyricsSyncOffset = lyricsSyncOffset,
-                            backdropHazeState = backdropHazeState,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
+                    // Compact Top-Left Mini Header when Inline Lyrics are open
+                    AnimatedVisibility(
+                        visible = showInlineLyrics,
+                        enter = fadeIn(tween(240)) + expandVertically(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)),
+                        exit = fadeOut(tween(180)) + shrinkVertically(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(landscapeMiniThumbSize)
+                                    .shadow(8.dp, RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .clickable { showInlineLyrics = false },
+                            ) {
+                                AsyncImage(
+                                    model = highResUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = mediaMetadata.title,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.basicMarquee(),
+                                )
+                                Text(
+                                    text = mediaMetadata.artists.joinToString { it.name },
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.basicMarquee(),
+                                )
+                            }
+
+                            AppleGlassRoundButton(
+                                icon = if (currentSongLiked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                size = 32.dp,
+                                iconSize = 16.dp,
+                                onClick = { playerConnection.toggleLike() },
+                            )
+                            AppleGlassRoundButton(
+                                icon = Icons.Rounded.MoreHoriz,
+                                size = 32.dp,
+                                iconSize = 16.dp,
+                                onClick = onMenuClick,
+                            )
+                        }
+                    }
+
+                    // Large Album Cover when Inline Lyrics are closed (smoothly shrinks away when opened)
+                    if (landscapeArtworkFraction > 0.02f) {
                         Box(
                             modifier = Modifier
-                                .fillMaxHeight(0.88f)
+                                .weight(1f, fill = false)
+                                .fillMaxHeight(landscapeArtworkFraction)
                                 .aspectRatio(1f)
                                 .graphicsLayer {
-                                    scaleX = artworkScale
-                                    scaleY = artworkScale
+                                    alpha = (landscapeArtworkFraction / 0.76f).coerceIn(0f, 1f)
+                                    val s = 0.55f + 0.45f * (landscapeArtworkFraction / 0.76f)
+                                    scaleX = s
+                                    scaleY = s
                                 }
-                                .shadow(
-                                    elevation = if (isPlaying) 28.dp else 10.dp,
-                                    shape = RoundedCornerShape(14.dp),
-                                    ambientColor = Color.Black.copy(alpha = 0.65f),
-                                    spotColor = Color.Black.copy(alpha = 0.80f),
-                                )
+                                .shadow(20.dp, RoundedCornerShape(14.dp))
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF1C1C20)),
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .clickable { showInlineLyrics = true },
                         ) {
                             AsyncImage(
                                 model = highResUrl,
@@ -425,7 +473,7 @@ fun AppleMusicPlayerContent(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            if (hasAnimatedCover) {
+                            if (hasCanvas) {
                                 CanvasArtworkPlayer(
                                     source = canvasSource,
                                     primaryUrl = resolvedPrimaryUrl,
@@ -436,47 +484,225 @@ fun AppleMusicPlayerContent(
                                 )
                             }
                         }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+
+                    // Title + Artist + Lossless row (only shown below cover when lyrics are closed)
+                    if (!showInlineLyrics) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = mediaMetadata.title,
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 18.sp,
+                                        ),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.basicMarquee(),
+                                    )
+                                    Text(
+                                        text = mediaMetadata.artists.joinToString { it.name },
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                        color = Color.White.copy(alpha = 0.68f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.basicMarquee(),
+                                    )
+                                }
+                                AppleGlassRoundButton(
+                                    icon = if (currentSongLiked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    size = 32.dp,
+                                    iconSize = 16.dp,
+                                    onClick = { playerConnection.toggleLike() },
+                                )
+                                AppleGlassRoundButton(
+                                    icon = Icons.Rounded.MoreHoriz,
+                                    size = 32.dp,
+                                    iconSize = 16.dp,
+                                    onClick = onMenuClick,
+                                )
+                            }
+
+                            AppleMusicQualityBadge(
+                                currentFormat = currentFormat,
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            )
+                        }
+                    }
+
+                    // Slider + Transport Controls + Bottom Utility Row (Lyrics Quote / AirPlay / Queue)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AppleMusicProgressSection(
+                            activePosition = activePosition,
+                            duration = duration,
+                            safeDuration = safeDuration,
+                            progress = progress,
+                            onSliderValueChange = onSliderValueChange,
+                            onSliderValueChangeFinished = onSliderValueChangeFinished,
+                        )
+
+                        AppleMusicTransportControls(
+                            mediaMetadata = mediaMetadata,
+                            playbackState = playbackState,
+                            isPlaying = isPlaying,
+                            canSkipPrevious = canSkipPrevious,
+                            canSkipNext = canSkipNext,
+                            playerConnection = playerConnection,
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppleBottomUtilityButton(
+                                icon = Icons.AutoMirrored.Rounded.FormatQuote,
+                                active = showInlineLyrics,
+                                onClick = { showInlineLyrics = !showInlineLyrics },
+                            )
+                            AppleBottomUtilityButton(
+                                icon = Icons.Rounded.Airplay,
+                                active = false,
+                                onClick = onMenuClick,
+                            )
+                            AppleBottomUtilityButton(
+                                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                active = false,
+                                onClick = onQueueClick,
+                            )
+                        }
                     }
                 }
 
-                Column(
+                // Right Column: Smoothly Morphing Synchronized Lyrics Panel in Landscape
+                Box(
                     modifier = Modifier
-                        .weight(1.15f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceEvenly,
+                        .weight(if (showInlineLyrics) 1.25f else 0.92f)
+                        .fillMaxHeight()
+                        .padding(vertical = 4.dp),
                 ) {
-                    AppleMusicTrackHeaderRow(
-                        mediaMetadata = mediaMetadata,
-                        currentSongLiked = currentSongLiked,
-                        onLikeClick = { playerConnection.toggleLike() },
-                        onMenuClick = onMenuClick,
-                        onCollapseClick = onCollapseClick,
-                        navController = navController,
-                    )
-                    AppleMusicBottomControls(
-                        currentFormat = currentFormat,
-                        showAudioBadge = true,
-                        playbackState = playbackState,
-                        isPlaying = isPlaying,
-                        isLyricsVisible = isLyricsVisible,
-                        canSkipPrevious = canSkipPrevious,
-                        canSkipNext = canSkipNext,
-                        activePosition = activePosition,
-                        duration = duration,
-                        safeDuration = safeDuration,
-                        progress = progress,
-                        remainingMs = remainingMs,
-                        volumeFraction = volumeFraction,
-                        onVolumeChange = onVolumeChange,
-                        onQueueClick = onQueueClick,
-                        onLyricsClick = onLyricsClick,
-                        onSliderValueChange = onSliderValueChange,
-                        onSliderValueChangeFinished = onSliderValueChangeFinished,
-                        playerConnection = playerConnection,
-                    )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Track Title + Artist Header above Lyrics in Landscape
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.White.copy(alpha = 0.12f)),
+                            ) {
+                                AsyncImage(
+                                    model = highResUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = mediaMetadata.title,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = mediaMetadata.artists.joinToString { it.name },
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0.0f to Color.Transparent,
+                                            0.08f to Color.Black,
+                                            0.90f to Color.Black,
+                                            1.0f to Color.Transparent,
+                                        ),
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                },
+                        ) {
+                            when (lyricsMode) {
+                                LyricsMode.V2 -> {
+                                    LyricsV2(
+                                        lyricsState = lyricsRenderState,
+                                        sliderPositionProvider = { sliderPosition },
+                                        lyricsSyncOffset = 0,
+                                        modifier = Modifier.fillMaxSize(),
+                                        sourceLabel = null,
+                                        textColorOverride = Color.White,
+                                        backdropHazeState = backdropHazeState,
+                                    )
+                                }
+                                LyricsMode.ENHANCED -> {
+                                    LyricsEnhanced(
+                                        lyricsState = lyricsRenderState,
+                                        sliderPositionProvider = { sliderPosition },
+                                        lyricsSyncOffset = 0,
+                                        modifier = Modifier.fillMaxSize(),
+                                        sourceLabel = null,
+                                        textColorOverride = Color.White,
+                                        backdropHazeState = backdropHazeState,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         } else {
+            val artworkSize by animateDpAsState(
+                targetValue = if (showInlineLyrics) 54.dp else 296.dp,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                label = "appleArtworkSize",
+            )
+            val artworkCorner by animateDpAsState(
+                targetValue = if (showInlineLyrics) 8.dp else 14.dp,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                label = "appleArtworkCorner",
+            )
+            val artworkShadow by animateDpAsState(
+                targetValue = if (showInlineLyrics) 8.dp else 28.dp,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                label = "appleArtworkShadow",
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -485,142 +711,163 @@ fun AppleMusicPlayerContent(
                             WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                         ),
                     )
-                    .padding(horizontal = 28.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 4.dp)
-                        .width(36.dp)
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.38f))
-                        .clickable {
-                            if (isLyricsVisible) onLyricsClick() else onCollapseClick()
-                        },
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(top = 6.dp, bottom = 4.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = isLyricsVisible,
-                        enter = fadeIn(tween(260, delayMillis = 80)),
-                        exit = fadeOut(tween(160)),
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 66.dp),
+                            .width(38.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.34f))
+                            .clickable {
+                                if (showInlineLyrics) {
+                                    showInlineLyrics = false
+                                } else {
+                                    onCollapseClick()
+                                }
+                            },
+                    )
+                }
+
+                if (showInlineLyrics) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        AppleMusicInlineLyricsPane(
-                            lyricsMode = lyricsMode,
-                            lyricsState = lyricsRenderState,
-                            sliderPositionProvider = { sliderPosition },
-                            sourceLabel = lyricsSourceLabel,
-                            lyricsSyncOffset = lyricsSyncOffset,
-                            backdropHazeState = backdropHazeState,
-                            modifier = Modifier.fillMaxSize(),
+                        Box(
+                            modifier = Modifier
+                                .size(artworkSize)
+                                .shadow(
+                                    elevation = artworkShadow,
+                                    shape = RoundedCornerShape(artworkCorner),
+                                    ambientColor = Color.Black.copy(alpha = 0.55f),
+                                    spotColor = Color.Black.copy(alpha = 0.75f),
+                                )
+                                .clip(RoundedCornerShape(artworkCorner))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .clickable { showInlineLyrics = false },
+                        ) {
+                            AsyncImage(
+                                model = highResUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = mediaMetadata.title,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                ),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                            Text(
+                                text = mediaMetadata.artists.joinToString { it.name },
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 14.sp,
+                                ),
+                                color = Color.White.copy(alpha = 0.68f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                        }
+
+                        AppleGlassRoundButton(
+                            icon = if (currentSongLiked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            size = 34.dp,
+                            iconSize = 17.dp,
+                            onClick = { playerConnection.toggleLike() },
+                        )
+                        AppleGlassRoundButton(
+                            icon = Icons.Rounded.MoreHoriz,
+                            size = 34.dp,
+                            iconSize = 17.dp,
+                            onClick = onMenuClick,
                         )
                     }
 
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = isLyricsVisible,
-                        enter = fadeIn(tween(260, delayMillis = 90)),
-                        exit = fadeOut(tween(140)),
+                    Box(
                         modifier = Modifier
+                            .weight(1f)
                             .fillMaxWidth()
-                            .height(54.dp)
-                            .align(Alignment.TopStart)
-                            .padding(start = 66.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = mediaMetadata.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
+                            .graphicsLayer {
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0.0f to Color.Transparent,
+                                        0.07f to Color.Black,
+                                        0.86f to Color.Black,
+                                        1.0f to Color.Transparent,
                                     ),
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.basicMarquee(),
+                                    blendMode = BlendMode.DstIn,
                                 )
-                                Text(
-                                    text = mediaMetadata.artists.joinToString { it.name },
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                    color = Color.White.copy(alpha = 0.68f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.basicMarquee(),
+                            },
+                    ) {
+                        when (lyricsMode) {
+                            LyricsMode.V2 -> {
+                                LyricsV2(
+                                    lyricsState = lyricsRenderState,
+                                    sliderPositionProvider = { sliderPosition },
+                                    lyricsSyncOffset = 0,
+                                    modifier = Modifier.fillMaxSize(),
+                                    sourceLabel = null,
+                                    textColorOverride = Color.White,
+                                    backdropHazeState = backdropHazeState,
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f))
-                                    .clickable { onMenuClick() },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreHoriz,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
+                            LyricsMode.ENHANCED -> {
+                                LyricsEnhanced(
+                                    lyricsState = lyricsRenderState,
+                                    sliderPositionProvider = { sliderPosition },
+                                    lyricsSyncOffset = 0,
+                                    modifier = Modifier.fillMaxSize(),
+                                    sourceLabel = null,
+                                    textColorOverride = Color.White,
+                                    backdropHazeState = backdropHazeState,
                                 )
                             }
                         }
                     }
-
-                    if (!hasAnimatedCover || isLyricsVisible) {
+                } else {
+                    if (!hasCanvas) {
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val w = size.width
-                                    val h = size.height
-                                    if (w > 0f && h > 0f) {
-                                        val largeSide = (w * 0.95f).coerceAtMost(h * 0.92f)
-                                        val miniSide = 54.dp.toPx()
-                                        val baseScale = if (isLyricsVisible) 1f else artworkScale
-                                        val currentSide = (largeSide * baseScale) * (1f - lyricsMorph) + miniSide * lyricsMorph
-                                        val s = (currentSide / largeSide).coerceIn(0.1f, 1.1f)
-
-                                        val startLeft = (w - largeSide) / 2f
-                                        val startTop = (h - largeSide) / 2f
-                                        val curLeft = startLeft * (1f - lyricsMorph)
-                                        val curTop = startTop * (1f - lyricsMorph)
-
-                                        scaleX = s
-                                        scaleY = s
-                                        translationX = (curLeft + currentSide / 2f) - (w / 2f)
-                                        translationY = (curTop + currentSide / 2f) - (h / 2f)
-                                    }
-                                },
+                                .weight(1f, fill = false)
+                                .fillMaxWidth(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            val cornerDp = (14f - 6f * lyricsMorph).dp
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(0.95f)
-                                    .aspectRatio(1f)
+                                    .size(artworkSize)
                                     .shadow(
-                                        elevation = if (isPlaying && !isLyricsVisible) 28.dp else 8.dp,
-                                        shape = RoundedCornerShape(cornerDp),
-                                        ambientColor = Color.Black.copy(alpha = 0.65f),
-                                        spotColor = Color.Black.copy(alpha = 0.80f),
+                                        elevation = artworkShadow,
+                                        shape = RoundedCornerShape(artworkCorner),
+                                        ambientColor = Color.Black.copy(alpha = 0.55f),
+                                        spotColor = Color.Black.copy(alpha = 0.75f),
                                     )
-                                    .clip(RoundedCornerShape(cornerDp))
-                                    .background(Color(0xFF1C1C20))
-                                    .clickable(enabled = isLyricsVisible) { onLyricsClick() },
+                                    .clip(RoundedCornerShape(artworkCorner))
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .clickable { showInlineLyrics = true },
                             ) {
                                 AsyncImage(
                                     model = highResUrl,
@@ -630,339 +877,317 @@ fun AppleMusicPlayerContent(
                                 )
                             }
                         }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
-                }
 
-                AnimatedVisibility(
-                    visible = !isLyricsVisible,
-                    enter = fadeIn(tween(240)),
-                    exit = fadeOut(tween(140)),
-                ) {
-                    Column(modifier = Modifier.padding(bottom = 14.dp)) {
-                        AppleMusicTrackHeaderRow(
-                            mediaMetadata = mediaMetadata,
-                            currentSongLiked = currentSongLiked,
-                            onLikeClick = { playerConnection.toggleLike() },
-                            onMenuClick = onMenuClick,
-                            onCollapseClick = onCollapseClick,
-                            navController = navController,
-                        )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = !isLyricsVisible || autoControlsVisible,
-                    enter = expandVertically(
-                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 240f),
-                        expandFrom = Alignment.Top,
-                    ) + slideInVertically(
-                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 240f),
-                        initialOffsetY = { it / 3 },
-                    ) + fadeIn(tween(240)),
-                    exit = shrinkVertically(
-                        animationSpec = spring(dampingRatio = 0.90f, stiffness = 240f),
-                        shrinkTowards = Alignment.Top,
-                    ) + slideOutVertically(
-                        animationSpec = spring(dampingRatio = 0.90f, stiffness = 240f),
-                        targetOffsetY = { it / 3 },
-                    ) + fadeOut(tween(200)),
-                ) {
-                    AppleMusicBottomControls(
-                        currentFormat = currentFormat,
-                        showAudioBadge = true,
-                        playbackState = playbackState,
-                        isPlaying = isPlaying,
-                        isLyricsVisible = isLyricsVisible,
-                        canSkipPrevious = canSkipPrevious,
-                        canSkipNext = canSkipNext,
-                        activePosition = activePosition,
-                        duration = duration,
-                        safeDuration = safeDuration,
-                        progress = progress,
-                        remainingMs = remainingMs,
-                        volumeFraction = volumeFraction,
-                        onVolumeChange = onVolumeChange,
-                        onQueueClick = onQueueClick,
-                        onLyricsClick = onLyricsClick,
-                        onSliderValueChange = onSliderValueChange,
-                        onSliderValueChangeFinished = onSliderValueChangeFinished,
-                        playerConnection = playerConnection,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppleMusicInlineLyricsPane(
-    lyricsMode: LyricsMode,
-    lyricsState: LyricsRenderScreenState,
-    sliderPositionProvider: () -> Long?,
-    sourceLabel: AnnotatedString?,
-    lyricsSyncOffset: Int,
-    backdropHazeState: dev.chrisbanes.haze.HazeState,
-    modifier: Modifier = Modifier,
-) {
-    val balancedWideModifier = modifier.layout { measurable, constraints ->
-        val extraPx = 16.dp.roundToPx()
-        val placeable = measurable.measure(
-            constraints.copy(
-                minWidth = (constraints.minWidth + extraPx).coerceAtLeast(0),
-                maxWidth = if (constraints.maxWidth == Constraints.Infinity) {
-                    Constraints.Infinity
-                } else {
-                    constraints.maxWidth + extraPx
-                },
-            ),
-        )
-        layout(constraints.maxWidth, placeable.height) {
-            placeable.placeRelative(x = -8.dp.roundToPx(), y = 0)
-        }
-    }
-
-    when (lyricsMode) {
-        LyricsMode.V2 -> {
-            if (lyricsState is LyricsRenderScreenState.Loading) {
-                val lyricsFontFamily = rememberArchiveTuneLyricsFontFamily()
-                val searchingBaseStyle = MaterialTheme.typography.headlineSmall
-                Box(
-                    modifier = balancedWideModifier,
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LyricsSearchingIndicator(
-                        textColor = Color.White,
-                        textStyle = searchingBaseStyle.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = lyricsFontFamily,
-                            textAlign = TextAlign.Center,
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
-            } else {
-                LyricsV2(
-                    lyricsState = lyricsState,
-                    sliderPositionProvider = sliderPositionProvider,
-                    lyricsSyncOffset = lyricsSyncOffset,
-                    modifier = balancedWideModifier,
-                    sourceLabel = sourceLabel,
-                    textColorOverride = Color.White,
-                    backdropHazeState = backdropHazeState,
-                )
-            }
-        }
-
-        LyricsMode.ENHANCED -> {
-            LyricsEnhanced(
-                lyricsState = lyricsState,
-                sliderPositionProvider = sliderPositionProvider,
-                lyricsSyncOffset = lyricsSyncOffset,
-                modifier = balancedWideModifier,
-                sourceLabel = sourceLabel,
-                textColorOverride = Color.White,
-                backdropHazeState = backdropHazeState,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AppleMusicTrackHeaderRow(
-    mediaMetadata: MediaMetadata,
-    currentSongLiked: Boolean,
-    onLikeClick: () -> Unit,
-    onMenuClick: () -> Unit,
-    onCollapseClick: () -> Unit,
-    navController: NavController,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = mediaMetadata.title,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        letterSpacing = (-0.3).sp,
-                    ),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .basicMarquee()
-                        .clickable(enabled = mediaMetadata.album != null) {
-                            mediaMetadata.album?.let {
-                                navController.navigateToAlbum(it.id)
-                                onCollapseClick()
-                            }
-                        },
-                )
-                if (mediaMetadata.explicit) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color.White.copy(alpha = 0.65f)),
-                        contentAlignment = Alignment.Center,
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = "E",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            ),
-                            color = Color(0xFF18181A),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = mediaMetadata.title,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 21.sp,
+                                        letterSpacing = (-0.25).sp,
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .basicMarquee()
+                                        .clickable(enabled = mediaMetadata.album != null) {
+                                            mediaMetadata.album?.let {
+                                                navController.navigateToAlbum(it.id)
+                                                onCollapseClick()
+                                            }
+                                        },
+                                )
+                                Text(
+                                    text = mediaMetadata.artists.joinToString { it.name },
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Normal,
+                                    ),
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .basicMarquee()
+                                        .clickable(enabled = mediaMetadata.artists.isNotEmpty()) {
+                                            mediaMetadata.artists.firstOrNull()?.id?.let {
+                                                navController.navigateToArtist(it)
+                                                onCollapseClick()
+                                            }
+                                        },
+                                )
+                            }
+
+                            AppleGlassRoundButton(
+                                icon = if (currentSongLiked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                size = 34.dp,
+                                iconSize = 17.dp,
+                                onClick = { playerConnection.toggleLike() },
+                            )
+                            AppleGlassRoundButton(
+                                icon = Icons.Rounded.MoreHoriz,
+                                size = 34.dp,
+                                iconSize = 17.dp,
+                                onClick = onMenuClick,
+                            )
+                        }
+
+                        AppleMusicProgressSection(
+                            activePosition = activePosition,
+                            duration = duration,
+                            safeDuration = safeDuration,
+                            progress = progress,
+                            onSliderValueChange = onSliderValueChange,
+                            onSliderValueChangeFinished = onSliderValueChangeFinished,
+                        )
+
+                        AppleMusicQualityBadge(
+                            currentFormat = currentFormat,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AnimatedVisibility(
+                        visible = !showInlineLyrics || lyricsControlsVisible,
+                        enter = fadeIn(tween(240)) + expandVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)),
+                        exit = fadeOut(tween(220)) + shrinkVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AppleMusicTransportControls(
+                                mediaMetadata = mediaMetadata,
+                                playbackState = playbackState,
+                                isPlaying = isPlaying,
+                                canSkipPrevious = canSkipPrevious,
+                                canSkipNext = canSkipNext,
+                                playerConnection = playerConnection,
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.52f),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                ApplePillSlider(
+                                    progress = volumeFraction,
+                                    trackHeight = 6.dp,
+                                    expandedTrackHeight = 9.dp,
+                                    onProgressChange = { frac ->
+                                        volumeFraction = frac
+                                        playerConnection.service.playerVolume.value = frac
+                                    },
+                                    onProgressChangeFinished = {},
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.52f),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppleBottomUtilityButton(
+                            icon = Icons.AutoMirrored.Rounded.FormatQuote,
+                            active = showInlineLyrics,
+                            onClick = { showInlineLyrics = !showInlineLyrics },
+                        )
+                        AppleBottomUtilityButton(
+                            icon = Icons.Rounded.Airplay,
+                            active = false,
+                            onClick = onMenuClick,
+                        )
+                        AppleBottomUtilityButton(
+                            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                            active = false,
+                            onClick = onQueueClick,
                         )
                     }
                 }
             }
-            Text(
-                text = mediaMetadata.artists.joinToString { it.name },
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Normal,
-                ),
-                color = Color.White.copy(alpha = 0.72f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .basicMarquee()
-                    .clickable(enabled = mediaMetadata.artists.isNotEmpty()) {
-                        mediaMetadata.artists.firstOrNull()?.id?.let {
-                            navController.navigateToArtist(it)
-                            onCollapseClick()
-                        }
-                    },
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.18f))
-                .clickable { onLikeClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (currentSongLiked) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(17.dp),
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.18f))
-                .clickable { onMenuClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.MoreHoriz,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
-            )
         }
     }
 }
 
 @Composable
-private fun AppleMusicBottomControls(
-    currentFormat: FormatEntity?,
-    showAudioBadge: Boolean,
-    playbackState: Int,
-    isPlaying: Boolean,
-    isLyricsVisible: Boolean,
-    canSkipPrevious: Boolean,
-    canSkipNext: Boolean,
+private fun AppleMusicProgressSection(
     activePosition: Long,
     duration: Long,
     safeDuration: Long,
     progress: Float,
-    remainingMs: Long,
-    volumeFraction: Float,
-    onVolumeChange: (Float) -> Unit,
-    onQueueClick: () -> Unit,
-    onLyricsClick: () -> Unit,
     onSliderValueChange: (Long) -> Unit,
     onSliderValueChangeFinished: () -> Unit,
-    playerConnection: PlayerConnection,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            IosPillSlider(
-                progress = progress,
-                onProgressChange = { frac ->
-                    onSliderValueChange((frac * safeDuration).toLong())
-                },
-                onProgressChangeFinished = onSliderValueChangeFinished,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = makeTimeString(activePosition),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = Color.White.copy(alpha = 0.62f),
-                )
-
-                if (currentFormat != null && showAudioBadge) {
-                    AppleMusicAudioQualityBadge(format = currentFormat)
-                }
-
-                Text(
-                    text = if (duration > 0L) "-${makeTimeString(remainingMs)}" else "--:--",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = Color.White.copy(alpha = 0.62f),
-                )
-            }
-        }
-
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ApplePillSlider(
+            progress = progress,
+            trackHeight = 6.dp,
+            expandedTrackHeight = 10.dp,
+            onProgressChange = { frac ->
+                onSliderValueChange((frac * safeDuration).toLong())
+            },
+            onProgressChangeFinished = onSliderValueChangeFinished,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppleTransportButton(
-                enabled = canSkipPrevious,
-                onClick = { playerConnection.seekToPrevious() },
-                size = 54.dp,
-            ) { tint ->
-                AppleSkipGlyph(isNext = false, color = tint, modifier = Modifier.size(34.dp))
-            }
+            Text(
+                text = makeTimeString(activePosition),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = Color.White.copy(alpha = 0.52f),
+            )
+            val remaining = (duration - activePosition).coerceAtLeast(0L)
+            Text(
+                text = if (duration > 0L) "-${makeTimeString(remaining)}" else "--:--",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = Color.White.copy(alpha = 0.52f),
+            )
+        }
+    }
+}
 
-            AppleTransportButton(
-                enabled = true,
-                onClick = {
+@Composable
+private fun AppleMusicQualityBadge(
+    currentFormat: FormatEntity?,
+    modifier: Modifier = Modifier,
+) {
+    val qualityLabel = remember(currentFormat) {
+        if (currentFormat == null) return@remember null
+        val details = listOfNotNull(
+            currentFormat.formattedBitrate(),
+            currentFormat.formattedSampleRate(),
+            currentFormat.bitsPerSample?.let { "$it-bit" },
+        ).joinToString(" · ")
+        if (details.isNotBlank()) {
+            "Lossless  $details"
+        } else {
+            "Lossless  ${currentFormat.codecLabel()}"
+        }
+    }
+
+    if (qualityLabel != null) {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.White.copy(alpha = 0.14f))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.GraphicEq,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.88f),
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = qualityLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp,
+                    ),
+                    color = Color.White.copy(alpha = 0.90f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppleMusicTransportControls(
+    mediaMetadata: MediaMetadata,
+    playbackState: Int,
+    isPlaying: Boolean,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
+    playerConnection: PlayerConnection,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppleTransportIconButton(
+            icon = if (mediaMetadata.isPodcast) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious,
+            enabled = if (mediaMetadata.isPodcast) true else canSkipPrevious,
+            size = 44.dp,
+            onClick = {
+                if (mediaMetadata.isPodcast) {
+                    playerConnection.player.seekTo((playerConnection.player.currentPosition - 10_000L).coerceAtLeast(0L))
+                } else {
+                    playerConnection.seekToPrevious()
+                }
+            },
+        )
+
+        val playInteraction = remember { MutableInteractionSource() }
+        val playPressed by playInteraction.collectIsPressedAsState()
+        val playScale by animateFloatAsState(
+            targetValue = if (playPressed) 0.86f else 1f,
+            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+            label = "applePlayScale",
+        )
+
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .graphicsLayer {
+                    scaleX = playScale
+                    scaleY = playScale
+                }
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = playInteraction,
+                    indication = null,
+                ) {
                     if (playbackState == STATE_ENDED) {
                         playerConnection.player.seekTo(0, 0)
                         playerConnection.player.playWhenReady = true
@@ -970,324 +1195,58 @@ private fun AppleMusicBottomControls(
                         playerConnection.player.togglePlayPause()
                     }
                 },
-                size = 68.dp,
-            ) { tint ->
-                ApplePlayPauseGlyph(isPlaying = isPlaying, color = tint, modifier = Modifier.size(42.dp))
-            }
-
-            AppleTransportButton(
-                enabled = canSkipNext,
-                onClick = { playerConnection.seekToNext() },
-                size = 54.dp,
-            ) { tint ->
-                AppleSkipGlyph(isNext = true, color = tint, modifier = Modifier.size(34.dp))
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.62f),
-                modifier = Modifier.size(16.dp),
-            )
-            Box(modifier = Modifier.weight(1f)) {
-                IosPillSlider(
-                    progress = volumeFraction.coerceIn(0f, 1f),
-                    onProgressChange = onVolumeChange,
-                    onProgressChangeFinished = {},
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.62f),
-                modifier = Modifier.size(16.dp),
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 2.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onLyricsClick) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isLyricsVisible) Color.White.copy(alpha = 0.24f) else Color.Transparent)
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.lyrics),
-                        contentDescription = null,
-                        tint = if (isLyricsVisible) Color.White else Color.White.copy(alpha = 0.68f),
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-            }
-            IconButton(onClick = onQueueClick) {
+            AnimatedContent(
+                targetValue = isPlaying,
+                transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+                label = "applePlayIcon",
+            ) { playing ->
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                    imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.68f),
-                    modifier = Modifier.size(23.dp),
+                    tint = Color.White,
+                    modifier = Modifier.size(54.dp),
                 )
             }
         }
-    }
-}
 
-@Composable
-private fun AppleMusicAudioQualityBadge(format: FormatEntity) {
-    val codec = remember(format) { format.codecLabel() }
-    val specsText = remember(format) {
-        val parts = buildList {
-            format.formattedBitrate()?.let { add(it) }
-            format.formattedSampleRate()?.let { add(it) }
-            val bitDepth = when {
-                codec.equals("Lossless", ignoreCase = true) && (format.sampleRate ?: 0) > 48000 -> "24-bit"
-                else -> "16-bit"
-            }
-            add(bitDepth)
-        }
-        parts.joinToString(" · ")
-    }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(5.dp))
-                .background(Color.White.copy(alpha = 0.16f))
-                .padding(horizontal = 7.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.GraphicEq,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.88f),
-                modifier = Modifier.size(11.dp),
-            )
-            Text(
-                text = codec,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.3.sp,
-                ),
-                color = Color.White.copy(alpha = 0.90f),
-            )
-        }
-
-        if (specsText.isNotBlank()) {
-            Text(
-                text = specsText,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.2.sp,
-                ),
-                color = Color.White.copy(alpha = 0.58f),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-private fun tuneAppleMusicBackdropColor(color: Color, targetMaxLuminance: Float): Color {
-    val lum = color.luminance()
-    return if (lum > targetMaxLuminance && lum > 0.001f) {
-        val factor = (targetMaxLuminance / lum).coerceIn(0.45f, 0.92f)
-        Color(
-            red = (color.red * factor).coerceIn(0f, 1f),
-            green = (color.green * factor).coerceIn(0f, 1f),
-            blue = (color.blue * factor).coerceIn(0f, 1f),
-            alpha = 1f,
+        AppleTransportIconButton(
+            icon = if (mediaMetadata.isPodcast) Icons.Rounded.Forward30 else Icons.Rounded.SkipNext,
+            enabled = if (mediaMetadata.isPodcast) true else canSkipNext,
+            size = 44.dp,
+            onClick = {
+                if (mediaMetadata.isPodcast) {
+                    playerConnection.player.seekTo(playerConnection.player.currentPosition + 30_000L)
+                } else {
+                    playerConnection.seekToNext()
+                }
+            },
         )
-    } else if (lum < 0.08f) {
-        Color(
-            red = (color.red + 0.14f).coerceIn(0f, 1f),
-            green = (color.green + 0.14f).coerceIn(0f, 1f),
-            blue = (color.blue + 0.16f).coerceIn(0f, 1f),
-            alpha = 1f,
-        )
-    } else {
-        color.copy(alpha = 1f)
     }
 }
 
 @Composable
-private fun AppleTransportButton(
-    enabled: Boolean,
-    onClick: () -> Unit,
-    size: androidx.compose.ui.unit.Dp,
-    content: @Composable (Color) -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.84f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
-        label = "appleTransportPress",
-    )
-    Box(
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(if (pressed) Color.White.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        content(Color.White.copy(alpha = if (enabled) 0.96f else 0.30f))
-    }
-}
-
-@Composable
-internal fun ApplePlayPauseGlyph(
-    isPlaying: Boolean,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        if (isPlaying) {
-            val barWidth = size.width * 0.27f
-            val barHeight = size.height * 0.78f
-            val gap = size.width * 0.16f
-            val totalWidth = barWidth * 2 + gap
-            val startX = (size.width - totalWidth) / 2f
-            val topY = (size.height - barHeight) / 2f
-            val corner = CornerRadius(barWidth * 0.14f, barWidth * 0.14f)
-
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(startX, topY),
-                size = Size(barWidth, barHeight),
-                cornerRadius = corner,
-            )
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(startX + barWidth + gap, topY),
-                size = Size(barWidth, barHeight),
-                cornerRadius = corner,
-            )
-        } else {
-            val left = size.width * 0.22f
-            val right = size.width * 0.85f
-            val top = size.height * 0.14f
-            val bottom = size.height * 0.86f
-            val midY = size.height * 0.50f
-            val path = Path().apply {
-                moveTo(left, top)
-                lineTo(right, midY)
-                lineTo(left, bottom)
-                close()
-            }
-            drawPath(path = path, color = color)
-            drawPath(
-                path = path,
-                color = color,
-                style = Stroke(
-                    width = size.width * 0.06f,
-                    join = StrokeJoin.Round,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun AppleSkipGlyph(
-    isNext: Boolean,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val top = h * 0.22f
-        val bottom = h * 0.78f
-        val midY = h * 0.50f
-        val triWidth = w * 0.45f
-        val roundStroke = Stroke(
-            width = w * 0.055f,
-            join = StrokeJoin.Round,
-        )
-
-        if (isNext) {
-            drawRoundedTriangle(color, w * 0.07f, w * 0.07f + triWidth, top, bottom, midY, true, roundStroke)
-            drawRoundedTriangle(color, w * 0.48f, w * 0.48f + triWidth, top, bottom, midY, true, roundStroke)
-        } else {
-            drawRoundedTriangle(color, w * 0.07f, w * 0.07f + triWidth, top, bottom, midY, false, roundStroke)
-            drawRoundedTriangle(color, w * 0.48f, w * 0.48f + triWidth, top, bottom, midY, false, roundStroke)
-        }
-    }
-}
-
-private fun DrawScope.drawRoundedTriangle(
-    color: Color,
-    left: Float,
-    right: Float,
-    top: Float,
-    bottom: Float,
-    midY: Float,
-    pointRight: Boolean,
-    stroke: Stroke,
-) {
-    val path = Path().apply {
-        if (pointRight) {
-            moveTo(left, top)
-            lineTo(right, midY)
-            lineTo(left, bottom)
-        } else {
-            moveTo(right, top)
-            lineTo(left, midY)
-            lineTo(right, bottom)
-        }
-        close()
-    }
-    drawPath(path = path, color = color)
-    drawPath(path = path, color = color, style = stroke)
-}
-
-@Composable
-private fun IosPillSlider(
+private fun ApplePillSlider(
     progress: Float,
+    trackHeight: Dp,
+    expandedTrackHeight: Dp,
     onProgressChange: (Float) -> Unit,
     onProgressChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(progress) }
-    val displayFraction = if (isDragging) dragFraction else progress
+    val displayFraction = (if (isDragging) dragFraction else progress).coerceIn(0f, 1f)
 
-    val barHeight by animateDpAsState(
-        targetValue = if (isDragging) 11.dp else 6.dp,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium),
-        label = "iosBarHeight",
+    val animatedHeight by animateDpAsState(
+        targetValue = if (isDragging) expandedTrackHeight else trackHeight,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "applePillHeight",
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
+    BoxWithConstraints(
+        modifier = modifier
             .height(22.dp)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
@@ -1323,95 +1282,103 @@ private fun IosPillSlider(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(barHeight)
+                .height(animatedHeight)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = if (isDragging) 0.32f else 0.22f)),
+                .background(Color.White.copy(alpha = 0.22f)),
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(displayFraction.coerceIn(0f, 1f))
+                    .fillMaxWidth(displayFraction)
                     .fillMaxHeight()
-                    .background(Color.White.copy(alpha = if (isDragging) 1f else 0.78f)),
+                    .background(Color.White.copy(alpha = if (isDragging) 0.96f else 0.78f)),
             )
         }
     }
 }
 
 @Composable
-fun AppleMusicRotatingArtworkBackground(
-    thumbnailUrl: String?,
-    gradientColors: List<Color>,
-    modifier: Modifier = Modifier,
+private fun AppleGlassRoundButton(
+    icon: ImageVector,
+    size: Dp,
+    iconSize: Dp,
+    onClick: () -> Unit,
 ) {
-    val highResUrl = remember(thumbnailUrl) { thumbnailUrl?.highRes() }
-    val rawC3 = gradientColors.getOrElse(2) { gradientColors.firstOrNull() ?: Color(0xFF28282E) }
-    val tunedC3 = remember(rawC3) { tuneAppleMusicBackdropColor(rawC3, targetMaxLuminance = 0.22f) }
-    val c3 by animateColorAsState(targetValue = tunedC3, animationSpec = tween(900), label = "amLyricsC3")
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.16f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
 
-    val infiniteTransition = rememberInfiniteTransition(label = "amLyricsArtworkMesh")
-    val rotation1 by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 28000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "amLyricsRot1",
-    )
-    val rotation2 by infiniteTransition.animateFloat(
-        initialValue = 360f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 36000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "amLyricsRot2",
+@Composable
+private fun AppleTransportIconButton(
+    icon: ImageVector,
+    enabled: Boolean,
+    size: Dp,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.85f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "appleTransportScale",
     )
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(c3),
+        modifier = Modifier
+            .size(size + 12.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        AsyncImage(
-            model = highResUrl,
+        Icon(
+            imageVector = icon,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 3.2f
-                    scaleY = 3.2f
-                    rotationZ = rotation1
-                }
-                .blur(90.dp),
+            tint = Color.White.copy(alpha = if (enabled) 0.95f else 0.30f),
+            modifier = Modifier.size(size),
         )
-        AsyncImage(
-            model = highResUrl,
+    }
+}
+
+@Composable
+private fun AppleBottomUtilityButton(
+    icon: ImageVector,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) Color.White.copy(alpha = 0.22f) else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 3.6f
-                    scaleY = 3.6f
-                    rotationZ = rotation2
-                    alpha = 0.65f
-                }
-                .blur(100.dp),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.16f),
-                            Color.Black.copy(alpha = 0.24f),
-                            Color.Black.copy(alpha = 0.36f),
-                        ),
-                    ),
-                ),
+            tint = if (active) Color.White else Color.White.copy(alpha = 0.62f),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
