@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — 120fps Lag-Free Scrollable 1:1 Spotify Now Playing & Full Lyrics UI for ExTunes
- * Universal English UI strings + single-source-of-truth shared lyrics card & screen color
+ * Fixed non-scrolling Canvas background + scrolling cards sliding over Canvas + high-contrast Lossless badge
  * GPL-3.0 License
  */
 
@@ -294,27 +294,32 @@ fun SpotifyPlayerContent(
             .background(SpotifyDarkBase)
             .background(backgroundBrush),
     ) {
+        // Layer paling belakang (DIAM / TIDAK IKUT TERGULIR): Canvas & gradasi gelapnya
         if (hasCanvas && !landscape) {
-            CanvasArtworkPlayer(
-                source = canvasSource,
-                primaryUrl = resolvedPrimaryUrl,
-                fallbackUrl = resolvedFallbackUrl,
-                isPlaying = isPlaying && isPlayerExpanded,
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.36f),
-                            0.46f to Color.Transparent,
-                            0.74f to SpotifyDarkBase.copy(alpha = 0.92f),
-                            1.0f to SpotifyDarkBase,
+            Box(modifier = Modifier.fillMaxSize()) {
+                CanvasArtworkPlayer(
+                    source = canvasSource,
+                    primaryUrl = resolvedPrimaryUrl,
+                    fallbackUrl = resolvedFallbackUrl,
+                    isPlaying = isPlaying && isPlayerExpanded,
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.56f),
+                                0.22f to Color.Black.copy(alpha = 0.14f),
+                                0.44f to Color.Black.copy(alpha = 0.35f),
+                                0.64f to SpotifyDarkBase.copy(alpha = 0.88f),
+                                0.76f to SpotifyDarkBase,
+                                1.0f to SpotifyDarkBase,
+                            ),
                         ),
-                    ),
-            )
+                )
+            }
         }
 
         if (landscape) {
@@ -388,6 +393,7 @@ fun SpotifyPlayerContent(
                         safeDuration = safeDuration,
                         progress = progress,
                         currentSongLiked = currentSongLiked,
+                        hasCanvasBackground = false,
                         onCollapseClick = onCollapseClick,
                         onQueueClick = onQueueClick,
                         onSliderValueChange = onSliderValueChange,
@@ -453,6 +459,7 @@ fun SpotifyPlayerContent(
                                 .fillMaxWidth(),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
+                            // Header atas ikut tergulir ke atas bersama konten hero
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -551,6 +558,7 @@ fun SpotifyPlayerContent(
                                     safeDuration = safeDuration,
                                     progress = progress,
                                     currentSongLiked = currentSongLiked,
+                                    hasCanvasBackground = hasCanvas,
                                     onCollapseClick = onCollapseClick,
                                     onQueueClick = onQueueClick,
                                     onSliderValueChange = onSliderValueChange,
@@ -562,8 +570,20 @@ fun SpotifyPlayerContent(
                         }
                     }
 
+                    // Latar belakang gelap solid di balik kartu bawah agar Canvas di belakang tertutupi mulus saat di-scroll!
                     item(key = "spotify_lyrics_preview") {
-                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color.Transparent,
+                                        0.18f to SpotifyDarkBase,
+                                        1.0f to SpotifyDarkBase,
+                                    ),
+                                )
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
                             SpotifyLyricsPreviewCard(
                                 lyricsMode = lyricsMode,
                                 lyricsRenderState = lyricsRenderState,
@@ -576,7 +596,12 @@ fun SpotifyPlayerContent(
                     }
 
                     item(key = "spotify_credits_card") {
-                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SpotifyDarkBase)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
                             SpotifyCreditsCard(
                                 mediaMetadata = mediaMetadata,
                                 currentFormat = currentFormat,
@@ -588,7 +613,12 @@ fun SpotifyPlayerContent(
                     }
 
                     item(key = "spotify_explore_card") {
-                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SpotifyDarkBase)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
                             SpotifyExploreCard(
                                 mediaMetadata = mediaMetadata,
                                 topTint = topTint,
@@ -1017,6 +1047,7 @@ private fun SpotifyControlsSection(
     safeDuration: Long,
     progress: Float,
     currentSongLiked: Boolean,
+    hasCanvasBackground: Boolean,
     onCollapseClick: () -> Unit,
     onQueueClick: () -> Unit,
     onSliderValueChange: (Long) -> Unit,
@@ -1240,6 +1271,10 @@ private fun SpotifyControlsSection(
         }
 
         Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(if (hasCanvasBackground) Color.Black.copy(alpha = 0.62f) else Color.Transparent)
+                .padding(horizontal = if (hasCanvasBackground) 10.dp else 0.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -1247,7 +1282,7 @@ private fun SpotifyControlsSection(
                 imageVector = Icons.Rounded.SpeakerGroup,
                 contentDescription = null,
                 tint = SpotifyGreen,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(16.dp),
             )
             Text(
                 text = badgeText,
