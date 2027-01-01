@@ -1361,3 +1361,57 @@ private fun AppleBottomUtilityButton(
         )
     }
 }
+
+@Composable
+fun AppleMusicRotatingArtworkBackground(
+    thumbnailUrl: String?,
+    gradientColors: List<Color>,
+    modifier: Modifier = Modifier,
+) {
+    val highResUrl = remember(thumbnailUrl) { thumbnailUrl?.highRes() }
+    val infiniteTransition = rememberInfiniteTransition(label = "appleLyricsBackdropMotion")
+    val slowAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 36000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "appleLyricsMeshRotation",
+    )
+    val c1 = gradientColors.getOrElse(0) { Color(0xFF1D2434) }
+    val c2 = gradientColors.getOrElse(1) { c1.copy(alpha = 0.85f) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF0A0A0D)),
+    ) {
+        if (highResUrl != null) {
+            AsyncImage(
+                model = highResUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.65f
+                        scaleY = 1.65f
+                        rotationZ = slowAngle
+                    }
+                    .blur(95.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to c1.copy(alpha = 0.42f),
+                        0.55f to c2.copy(alpha = 0.38f),
+                        1.0f to Color.Black.copy(alpha = 0.64f),
+                    ),
+                ),
+        )
+    }
+}
