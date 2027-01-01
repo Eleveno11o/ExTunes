@@ -1418,12 +1418,13 @@ fun AppleMusicRotatingArtworkBackground(
 
 @Composable
 fun AppleSkipGlyph(
-    forward: Boolean,
+    forward: Boolean = true,
+    isNext: Boolean = forward,
     tint: Color = Color.White,
     modifier: Modifier = Modifier,
 ) {
     Icon(
-        imageVector = if (forward) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
+        imageVector = if (isNext) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
         contentDescription = null,
         tint = tint,
         modifier = modifier,
