@@ -525,7 +525,7 @@ fun Thumbnail(
                                             source = canvasArtwork?.source,
                                             primaryUrl = primaryCanvasUrl,
                                             fallbackUrl = fallbackCanvasUrl,
-                                            isPlaying = isPlaying,
+                                            isPlaying = isPlayingExpanded,
                                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                                             modifier = Modifier.fillMaxSize(),
                                         )
