@@ -1,6 +1,6 @@
 /*
  * ArchiveTune (2026) — Apple Music iOS 18 Single-Page Morphing Now Playing & Lyrics UI for ExTunes
- * Portrait & Landscape spring-animated album artwork morphing + compact top-left mini header + synced lyrics
+ * Portrait & Landscape spring-animated album artwork morphing + compact top-left mini header + continuous Canvas
  * GPL-3.0 License
  */
 
