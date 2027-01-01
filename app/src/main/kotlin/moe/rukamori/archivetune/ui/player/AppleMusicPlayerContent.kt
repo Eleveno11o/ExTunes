@@ -1086,7 +1086,7 @@ private fun AppleMusicQualityBadge(
     currentFormat: FormatEntity?,
     modifier: Modifier = Modifier,
 ) {
-    val qualityLabel = remember(currentFormat) {
+    val qualityLabel = remember<String?>(currentFormat) {
         if (currentFormat == null) return@remember null
         val details = listOfNotNull(
             currentFormat.formattedBitrate(),
