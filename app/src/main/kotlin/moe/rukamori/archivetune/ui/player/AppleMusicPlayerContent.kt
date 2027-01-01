@@ -332,7 +332,7 @@ fun AppleMusicPlayerContent(
                     source = canvasSource,
                     primaryUrl = resolvedPrimaryUrl,
                     fallbackUrl = resolvedFallbackUrl,
-                    isPlaying = isPlaying && isPlayerExpanded,
+                    isPlaying = isPlayerExpanded,
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -475,7 +475,7 @@ fun AppleMusicPlayerContent(
                                     source = canvasSource,
                                     primaryUrl = resolvedPrimaryUrl,
                                     fallbackUrl = resolvedFallbackUrl,
-                                    isPlaying = isPlaying && isPlayerExpanded,
+                                    isPlaying = isPlayerExpanded,
                                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                                     modifier = Modifier.fillMaxSize(),
                                 )
