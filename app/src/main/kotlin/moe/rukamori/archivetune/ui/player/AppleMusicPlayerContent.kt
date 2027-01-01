@@ -1420,7 +1420,8 @@ fun AppleMusicRotatingArtworkBackground(
 fun AppleSkipGlyph(
     forward: Boolean = true,
     isNext: Boolean = forward,
-    tint: Color = Color.White,
+    color: Color = Color.White,
+    tint: Color = color,
     modifier: Modifier = Modifier,
 ) {
     Icon(
