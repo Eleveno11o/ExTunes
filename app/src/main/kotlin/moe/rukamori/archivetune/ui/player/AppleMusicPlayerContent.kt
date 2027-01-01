@@ -1086,18 +1086,14 @@ private fun AppleMusicQualityBadge(
     currentFormat: FormatEntity?,
     modifier: Modifier = Modifier,
 ) {
-    val qualityLabel = remember<String?>(currentFormat) {
-        if (currentFormat == null) return@remember null
-        val details = listOfNotNull(
-            currentFormat.formattedBitrate(),
-            currentFormat.formattedSampleRate(),
-            currentFormat.bitsPerSample?.let { "$it-bit" },
-        ).joinToString(" · ")
-        if (details.isNotBlank()) {
-            "Lossless  $details"
-        } else {
-            "Lossless  ${currentFormat.codecLabel()}"
-        }
+    val qualityLabel: String? = if (currentFormat == null) {
+        null
+    } else {
+        val parts = ArrayList<String>(2)
+        currentFormat.formattedBitrate()?.let { parts.add(it) }
+        currentFormat.formattedSampleRate()?.let { parts.add(it) }
+        val details = parts.joinToString(" · ")
+        if (details.isNotBlank()) "Lossless  $details" else "Lossless  ${currentFormat.codecLabel()}"
     }
 
     if (qualityLabel != null) {
