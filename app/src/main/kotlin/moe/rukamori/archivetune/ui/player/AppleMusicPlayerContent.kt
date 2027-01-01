@@ -1184,7 +1184,7 @@ private fun AppleMusicTransportControls(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedContent(
+            AnimatedContent<Boolean>(
                 targetValue = isPlaying,
                 transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
                 label = "applePlayIcon",
