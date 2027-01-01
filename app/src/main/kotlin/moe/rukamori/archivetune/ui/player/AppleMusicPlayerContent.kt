@@ -55,11 +55,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FormatQuote
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Airplay
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -375,7 +375,6 @@ fun AppleMusicPlayerContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                // Left Column: Morphing Album Cover + Track Metadata + Audio Controls
                 Column(
                     modifier = Modifier
                         .weight(if (showInlineLyrics) 0.88f else 1f)
@@ -383,7 +382,6 @@ fun AppleMusicPlayerContent(
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Compact Top-Left Mini Header when Inline Lyrics are open
                     AnimatedVisibility(
                         visible = showInlineLyrics,
                         enter = fadeIn(tween(240)) + expandVertically(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)),
@@ -449,7 +447,6 @@ fun AppleMusicPlayerContent(
                         }
                     }
 
-                    // Large Album Cover when Inline Lyrics are closed (smoothly shrinks away when opened)
                     if (landscapeArtworkFraction > 0.02f) {
                         Box(
                             modifier = Modifier
@@ -488,7 +485,6 @@ fun AppleMusicPlayerContent(
                         Spacer(modifier = Modifier.weight(1f))
                     }
 
-                    // Title + Artist + Lossless row (only shown below cover when lyrics are closed)
                     if (!showInlineLyrics) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -541,7 +537,6 @@ fun AppleMusicPlayerContent(
                         }
                     }
 
-                    // Slider + Transport Controls + Bottom Utility Row (Lyrics Quote / AirPlay / Queue)
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -570,7 +565,7 @@ fun AppleMusicPlayerContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AppleBottomUtilityButton(
-                                icon = Icons.AutoMirrored.Rounded.FormatQuote,
+                                icon = Icons.Rounded.FormatQuote,
                                 active = showInlineLyrics,
                                 onClick = { showInlineLyrics = !showInlineLyrics },
                             )
@@ -588,7 +583,6 @@ fun AppleMusicPlayerContent(
                     }
                 }
 
-                // Right Column: Smoothly Morphing Synchronized Lyrics Panel in Landscape
                 Box(
                     modifier = Modifier
                         .weight(if (showInlineLyrics) 1.25f else 0.92f)
@@ -596,7 +590,6 @@ fun AppleMusicPlayerContent(
                         .padding(vertical = 4.dp),
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        // Track Title + Artist Header above Lyrics in Landscape
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1022,7 +1015,7 @@ fun AppleMusicPlayerContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppleBottomUtilityButton(
-                            icon = Icons.AutoMirrored.Rounded.FormatQuote,
+                            icon = Icons.Rounded.FormatQuote,
                             active = showInlineLyrics,
                             onClick = { showInlineLyrics = !showInlineLyrics },
                         )
