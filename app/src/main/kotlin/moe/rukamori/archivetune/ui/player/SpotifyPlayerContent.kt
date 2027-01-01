@@ -301,7 +301,7 @@ fun SpotifyPlayerContent(
                     source = canvasSource,
                     primaryUrl = resolvedPrimaryUrl,
                     fallbackUrl = resolvedFallbackUrl,
-                    isPlaying = isPlaying && isPlayerExpanded,
+                    isPlaying = isPlayerExpanded,
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -363,7 +363,7 @@ fun SpotifyPlayerContent(
                                 source = canvasSource,
                                 primaryUrl = resolvedPrimaryUrl,
                                 fallbackUrl = resolvedFallbackUrl,
-                                isPlaying = isPlaying && isPlayerExpanded,
+                                isPlaying = isPlayerExpanded,
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                                 modifier = Modifier.fillMaxSize(),
                             )
